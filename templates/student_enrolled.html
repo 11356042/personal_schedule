@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}已選修課程{% endblock %}
+{% block content %}
+<h2>已選修課程</h2>
+<p class="page-hint">已選學分：<strong>{{ total_credits|floatformat:"-1" }}</strong>／上限 {{ credit_max|floatformat:"-1" }} 學分（下限 {{ credit_min|floatformat:"-1" }} 學分）</p>
+
+<table class="hall-table">
+    <thead>
+        <tr>
+            <th>科目名稱</th>
+            <th>必選修</th>
+            <th>學分</th>
+            <th>授課老師</th>
+            <th>上課地點</th>
+            <th>狀態</th>
+            <th>操作</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for c in course_list %}
+        <tr>
+            <td>{{ c.name }}</td>
+            <td>{{ c.course_type }}</td>
+            <td>{{ c.credits }}</td>
+            <td>{{ c.teacher_name|default:"-" }}</td>
+            <td>{{ c.location|default:"-" }}</td>
+            <td><span class="status-tag status-{{ c.status_class }}">{{ c.status }}</span></td>
+            <td><button class="btn-drop" onclick="dropCourse({{ c.id }})">退選</button></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="empty-state">尚未選課，請至選課大廳加選課程</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function dropCourse(courseId) {
+    if (!confirm('確定退選這門課？')) return;
+    fetch('/api/student/drop/', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken()},
+        body: JSON.stringify({course_id: courseId})
+    }).then(function(r) { return r.json(); }).then(function(data) {
+        if (data['錯誤訊息']) { showAlertModal(data['錯誤訊息']); }
+        else { showToast(data.message); setTimeout(function() { location.reload(); }, 800); }
+    });
+}
+</script>
+{% endblock %}

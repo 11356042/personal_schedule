@@ -1,6 +1,7 @@
 import json
 
-from django.contrib.auth import authenticate, login
+from django.contrib.auth import authenticate, login, update_session_auth_hash
+from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.csrf import csrf_exempt
@@ -8,6 +9,20 @@ from django.views.decorators.http import require_GET
 
 from .forms import RegisterForm
 from .models import SchoolClass, UserProfile
+
+
+def _home_url(user):
+    try:
+        role = user.profile.role
+        if role == "admin":
+            return "/admin-panel/"
+        if role == "student":
+            return "/student/dashboard/"
+        if role == "teacher":
+            return "/teacher/timetable/"
+    except UserProfile.DoesNotExist:
+        pass
+    return "/dashboard/"
 
 
 """解析請求內容，必須是 JSON 物件，否則回傳 None"""
@@ -36,13 +51,19 @@ def _user_data(user):
     }
 
     if role == "teacher":
-        # 老師只需要帳號與姓名
         data["real_name"] = (
             profile.real_name or user.username
         ) if profile else user.username
+        if profile:
+            data["office_location"] = profile.office_location
+            data["office_phone"] = profile.office_phone
+            data["office_hours"] = profile.office_hours
+            data["department_name"] = profile.department.name if profile.department else ""
 
     else:
-        # 學生需要帳號、學號與班級
+        data["real_name"] = (
+            profile.real_name or user.username
+        ) if profile else user.username
         data["student_id"] = (
             profile.student_id or ""
         ) if profile else ""
@@ -52,6 +73,15 @@ def _user_data(user):
             if profile and profile.school_class
             else ""
         )
+        if profile:
+            data["department_name"] = profile.department.name if profile.department else ""
+            data["grade"] = profile.grade
+            data["advisor_name"] = profile.advisor_name
+            data["enrollment_year"] = profile.enrollment_year
+            data["program_type"] = profile.program_type
+
+    data["email"] = user.email
+    data["avatar"] = profile.avatar.url if profile and profile.avatar else ""
 
     return data
 
@@ -76,7 +106,7 @@ INVALID_JSON_MSG = "請求內容不是有效的 JSON 物件，請檢查是否漏
 def register_view(request):
     if request.method == "GET":
         if request.user.is_authenticated:
-            return redirect("/timetable/")
+            return redirect(_home_url(request.user))
         school_classes = SchoolClass.objects.all()
         return render(request, "login.html", {"school_classes": school_classes})
 
@@ -131,7 +161,7 @@ def register_view(request):
 def login_view(request):
     if request.method == "GET":
         if request.user.is_authenticated:
-            return redirect("/timetable/")
+            return redirect(_home_url(request.user))
         school_classes = SchoolClass.objects.all()
         return render(request, "login.html", {"school_classes": school_classes})
     
@@ -188,9 +218,9 @@ def login_view(request):
         return JsonResponse({
             "message": "登入成功",
             "user": _user_data(user),
-            "redirect_url": "/timetable/"
+            "redirect_url": _home_url(user)
         })
-    return redirect("/timetable/")
+    return redirect(_home_url(user))
 
 
 @require_GET
@@ -198,3 +228,68 @@ def me_view(request):
     if not request.user.is_authenticated:
         return JsonResponse({"錯誤訊息": "請先登入"}, status=401)
     return JsonResponse(_user_data(request.user))
+
+
+@login_required
+def account_view(request):
+    return render(request, "account.html", {"account": _user_data(request.user)})
+
+
+@login_required
+def api_account_update(request):
+    if request.method != "POST":
+        return JsonResponse({"錯誤訊息": "不支援的請求方法"}, status=405)
+
+    user = request.user
+    new_username = (request.POST.get("username") or "").strip()
+
+    if new_username and new_username != user.username:
+        if len(new_username) < 3 or len(new_username) > 20:
+            return JsonResponse({"錯誤訊息": "帳號長度需為 3-20 字元"}, status=400)
+        from django.contrib.auth.models import User as UserModel
+        if UserModel.objects.filter(username__iexact=new_username).exclude(id=user.id).exists():
+            return JsonResponse({"錯誤訊息": "此帳號已被使用"}, status=400)
+        user.username = new_username
+        user.save()
+
+    avatar = request.FILES.get("avatar")
+    if avatar:
+        content_type = avatar.content_type or ""
+        if not content_type.startswith("image/"):
+            return JsonResponse({"錯誤訊息": "大頭貼僅支援圖片檔案"}, status=400)
+        try:
+            profile = user.profile
+        except UserProfile.DoesNotExist:
+            profile = UserProfile.objects.create(user=user, role="student")
+        profile.avatar = avatar
+        profile.save()
+
+    return JsonResponse({"message": "帳號設定已更新", "user": _user_data(user)})
+
+
+@login_required
+def api_password_change(request):
+    if request.method != "POST":
+        return JsonResponse({"錯誤訊息": "不支援的請求方法"}, status=405)
+
+    data = _parse_json(request)
+    if data is None:
+        return JsonResponse({"錯誤訊息": INVALID_JSON_MSG}, status=400)
+
+    old_password = data.get("old_password") or ""
+    new_password = data.get("new_password") or ""
+    confirm_password = data.get("confirm_password") or ""
+
+    if not request.user.check_password(old_password):
+        return JsonResponse({"錯誤訊息": "目前密碼錯誤"}, status=400)
+    if len(new_password) < 8 or len(new_password) > 50:
+        return JsonResponse({"錯誤訊息": "新密碼長度需為 8-50 字元"}, status=400)
+    if new_password != confirm_password:
+        return JsonResponse({"錯誤訊息": "新密碼與確認密碼不一致"}, status=400)
+    if old_password == new_password:
+        return JsonResponse({"錯誤訊息": "新密碼不可與目前密碼相同"}, status=400)
+
+    request.user.set_password(new_password)
+    request.user.save()
+    update_session_auth_hash(request, request.user)
+    return JsonResponse({"message": "密碼已變更"})

@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}匿名社群{% endblock %}
+{% block content %}
+<h2>匿名選課討論區</h2>
+<p class="page-hint">本區僅開放學生角色使用，發文一律匿名顯示。</p>
+
+<div class="community-box">
+    <textarea id="postContent" rows="3" maxlength="500" placeholder="跟同學分享你的選課心得...（上限 500 字）" style="width:100%; box-sizing:border-box; padding:10px;"></textarea>
+    <div class="community-post-row">
+        <select id="postCourse">
+            <option value="">關聯課程（可選）</option>
+            {% for c in courses %}
+            <option value="{{ c.id }}">{{ c.name }}</option>
+            {% endfor %}
+        </select>
+        <button type="button" class="btn-primary" onclick="submitPost()">匿名發文</button>
+    </div>
+</div>
+
+<div id="postList" class="post-list"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function loadPosts() {
+    fetch('/api/student/community/')
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (data['錯誤訊息']) { showAlertModal(data['錯誤訊息']); return; }
+            var list = document.getElementById('postList');
+            list.innerHTML = '';
+            if (!data.posts.length) {
+                list.innerHTML = '<div class="empty-state">還沒有貼文，快來發第一則匿名貼文吧</div>';
+                return;
+            }
+            data.posts.forEach(function(p) {
+                var div = document.createElement('div');
+                div.className = 'post-item';
+                var meta = '<span class="post-anon">匿名</span>' +
+                    (p.course_name ? ' · ' + escapeHtml(p.course_name) : '') +
+                    ' · ' + p.created_at;
+                var del = p.mine ? ' <button class="btn-drop btn-small" onclick="deletePost(' + p.id + ')">刪除</button>' : '';
+                div.innerHTML = '<div class="post-meta">' + meta + del + '</div><div class="post-content">' + escapeHtml(p.content) + '</div>';
+                list.appendChild(div);
+            });
+        });
+}
+
+function submitPost() {
+    var content = document.getElementById('postContent').value.trim();
+    var courseId = document.getElementById('postCourse').value;
+    if (!content) { showAlertModal('發文內容不可空白'); return; }
+    fetch('/api/student/community/', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken()},
+        body: JSON.stringify({content: content, course_id: courseId || null})
+    }).then(function(r) { return r.json(); }).then(function(data) {
+        if (data['錯誤訊息']) { showAlertModal(data['錯誤訊息']); }
+        else { showToast(data.message); document.getElementById('postContent').value = ''; loadPosts(); }
+    });
+}
+
+function deletePost(postId) {
+    if (!confirm('確定刪除這則貼文？')) return;
+    fetch('/api/student/community/', {
+        method: 'DELETE',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken()},
+        body: JSON.stringify({post_id: postId})
+    }).then(function(r) { return r.json(); }).then(function(data) {
+        if (data['錯誤訊息']) { showAlertModal(data['錯誤訊息']); }
+        else { showToast(data.message); loadPosts(); }
+    });
+}
+
+loadPosts();
+</script>
+{% endblock %}

@@ -1,0 +1,313 @@
+{% extends "base.html" %}
+
+{% block title %}選課紀錄｜CampusFlow{% endblock %}
+
+{% block content %}
+<h1 class="cf-page-title">選課紀錄與停修審核</h1>
+<p class="cf-page-sub">強制加退選將略過人數與衝堂檢查，僅供補選課、旁聽核可等行政用途。</p>
+
+<div class="cf-card">
+    <div class="cf-tabs">
+        <button type="button" class="cf-tab active" data-tab="enrollments">選課紀錄</button>
+        <button type="button" class="cf-tab" data-tab="withdrawals">停修審核</button>
+    </div>
+
+    <div id="tabEnrollments">
+        <div class="cf-filter-bar">
+            <div class="cf-field" style="flex:2;">
+                <label for="searchInput">搜尋學生／課程</label>
+                <input type="text" id="searchInput" class="cf-input" placeholder="輸入帳號、姓名或課程名稱">
+            </div>
+            <button type="button" class="cf-btn cf-btn-primary" id="searchBtn">查詢</button>
+            <button type="button" class="cf-btn cf-btn-success" id="openForceAdd">強制加選</button>
+        </div>
+        <table class="cf-table">
+            <thead>
+                <tr>
+                    <th>學生帳號</th>
+                    <th>姓名</th>
+                    <th>班級</th>
+                    <th>課程</th>
+                    <th>選課時間</th>
+                    <th>狀態</th>
+                    <th>成績</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody id="enrollTable"></tbody>
+        </table>
+    </div>
+
+    <div id="tabWithdrawals" style="display:none;">
+        <div class="cf-filter-bar">
+            <div class="cf-field">
+                <label for="wdStatus">審核狀態</label>
+                <select id="wdStatus" class="cf-select">
+                    <option value="pending">待審核</option>
+                    <option value="">全部</option>
+                    <option value="approved">已核准</option>
+                    <option value="rejected">已駁回</option>
+                </select>
+            </div>
+            <button type="button" class="cf-btn cf-btn-primary" id="wdReload">重新載入</button>
+        </div>
+        <table class="cf-table">
+            <thead>
+                <tr>
+                    <th>學生</th>
+                    <th>班級</th>
+                    <th>課程</th>
+                    <th>學分</th>
+                    <th>原因</th>
+                    <th>申請時間</th>
+                    <th>狀態</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody id="wdTable"></tbody>
+        </table>
+    </div>
+</div>
+
+<div class="cf-modal-overlay" id="forceAddModal">
+    <div class="cf-modal">
+        <h3>強制加選</h3>
+        <div class="cf-field">
+            <label for="faUsername">學生帳號</label>
+            <input type="text" id="faUsername" class="cf-input">
+        </div>
+        <div class="cf-field">
+            <label for="faCourse">課程</label>
+            <select id="faCourse" class="cf-select">
+                <option value="">— 請選擇課程 —</option>
+                {% for c in course_list %}
+                <option value="{{ c.id }}">{{ c.course_code }}　{{ c.name }}{% if c.teacher_name %}（{{ c.teacher_name }}）{% endif %}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <p style="font-size:0.8rem; color:var(--cf-warn);">強制加選將略選人數上限與衝堂檢查。</p>
+        <div class="foot">
+            <button type="button" class="cf-btn cf-btn-outline" data-close="forceAddModal">取消</button>
+            <button type="button" class="cf-btn cf-btn-success" id="faSubmit">確定加選</button>
+        </div>
+    </div>
+</div>
+
+<div class="cf-modal-overlay" id="confirmModal">
+    <div class="cf-modal">
+        <h3 id="confirmTitle">確認</h3>
+        <p id="confirmMsg" style="font-size:0.92rem;"></p>
+        <div class="foot">
+            <button type="button" class="cf-btn cf-btn-outline" data-close="confirmModal">取消</button>
+            <button type="button" class="cf-btn cf-btn-danger" id="confirmYes">確定</button>
+        </div>
+    </div>
+</div>
+
+<div class="cf-modal-overlay" id="alertModal">
+    <div class="cf-modal">
+        <h3>操作提示</h3>
+        <p id="alertMsg" style="font-size:0.92rem;"></p>
+        <div class="foot">
+            <button type="button" class="cf-btn cf-btn-primary" data-close="alertModal">確認</button>
+        </div>
+    </div>
+</div>
+
+<div id="toast" class="cf-toast"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/campusflow.js"></script>
+<script>
+(function() {
+    var toastEl = document.getElementById('toast');
+    function toast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        setTimeout(function() { toastEl.classList.remove('show'); }, 2500);
+    }
+    function alertMsg(msg) {
+        document.getElementById('alertMsg').textContent = msg;
+        document.getElementById('alertModal').classList.add('show');
+    }
+    function esc(t) {
+        var d = document.createElement('div');
+        d.textContent = t == null ? '' : String(t);
+        return d.innerHTML;
+    }
+    document.querySelectorAll('[data-close]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            document.getElementById(btn.dataset.close).classList.remove('show');
+        });
+    });
+
+    document.querySelectorAll('.cf-tab').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            document.querySelectorAll('.cf-tab').forEach(function(b) { b.classList.remove('active'); });
+            btn.classList.add('active');
+            document.getElementById('tabEnrollments').style.display = btn.dataset.tab === "enrollments" ? "" : "none";
+            document.getElementById('tabWithdrawals').style.display = btn.dataset.tab === "withdrawals" ? "" : "none";
+            if (btn.dataset.tab === "withdrawals") loadWithdrawals();
+        });
+    });
+
+    // ---- 選課紀錄 ----
+    function loadEnrollments() {
+        var q = document.getElementById('searchInput').value.trim();
+        fetch('/api/admin/enrollments/?q=' + encodeURIComponent(q))
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                var tbody = document.getElementById('enrollTable');
+                if (!data.enrollments || data.enrollments.length === 0) {
+                    tbody.innerHTML = "<tr><td colspan='8' style='color:var(--cf-text-muted);'>沒有符合條件的選課紀錄。</td></tr>";
+                    return;
+                }
+                tbody.innerHTML = data.enrollments.map(function(e) {
+                    var statusTag = e.status === "enrolled"
+                        ? "<span class='cf-tag cf-tag-success'>在修中</span>"
+                        : "<span class='cf-tag cf-tag-neutral'>已停修</span>";
+                    var dropBtn = e.status === "enrolled"
+                        ? "<button type='button' class='cf-btn cf-btn-danger cf-btn-sm' data-drop='" + e.enrollment_id + "' data-name='" + esc(e.student_name) + " × " + esc(e.course_name) + "'>強制退選</button>"
+                        : "";
+                    return "<tr>" +
+                        "<td class='num'>" + esc(e.student_username) + "</td>" +
+                        "<td>" + esc(e.student_name) + "</td>" +
+                        "<td>" + esc(e.class_name || "-") + "</td>" +
+                        "<td>" + esc(e.course_name) + "</td>" +
+                        "<td class='num'>" + esc(e.created_at) + "</td>" +
+                        "<td>" + statusTag + "</td>" +
+                        "<td class='num'>" + (e.grade == null ? "-" : e.grade) + "</td>" +
+                        "<td style='text-align:right;'>" + dropBtn + "</td></tr>";
+                }).join("");
+
+                tbody.querySelectorAll('[data-drop]').forEach(function(btn) {
+                    btn.addEventListener('click', function() {
+                        askConfirm("強制退選", "確定對「" + btn.dataset.name + "」執行強制退選？", function() {
+                            cfFetchJSON('/api/admin/enroll/force-drop/', {
+                                method: 'POST',
+                                body: { enrollment_id: parseInt(btn.dataset.drop, 10) }
+                            })
+                            .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }); })
+                            .then(function(res) {
+                                if (res.ok) { toast(res.d.message || '已退選'); loadEnrollments(); }
+                                else alertMsg(res.d['錯誤訊息'] || '操作失敗');
+                            });
+                        });
+                    });
+                });
+            });
+    }
+
+    document.getElementById('searchBtn').addEventListener('click', loadEnrollments);
+    document.getElementById('searchInput').addEventListener('input', loadEnrollments);
+
+    document.getElementById('openForceAdd').addEventListener('click', function() {
+        document.getElementById('faUsername').value = "";
+        document.getElementById('faCourse').value = "";
+        document.getElementById('forceAddModal').classList.add('show');
+    });
+
+    document.getElementById('faSubmit').addEventListener('click', function() {
+        var courseId = document.getElementById('faCourse').value;
+        if (!courseId) { alertMsg('請選擇課程'); return; }
+        cfFetchJSON('/api/admin/enroll/force-add/', {
+            method: 'POST',
+            body: {
+                username: document.getElementById('faUsername').value,
+                course_id: parseInt(courseId, 10)
+            }
+        })
+        .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }); })
+        .then(function(res) {
+            if (res.ok) {
+                toast(res.d.message || '已加選');
+                document.getElementById('forceAddModal').classList.remove('show');
+                loadEnrollments();
+            } else {
+                alertMsg(res.d['錯誤訊息'] || '加選失敗');
+            }
+        });
+    });
+
+    // ---- 停修審核 ----
+    function loadWithdrawals() {
+        var status = document.getElementById('wdStatus').value;
+        fetch('/api/admin/withdrawals/?status=' + encodeURIComponent(status))
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                var tbody = document.getElementById('wdTable');
+                if (!data.requests || data.requests.length === 0) {
+                    tbody.innerHTML = "<tr><td colspan='8' style='color:var(--cf-text-muted);'>沒有符合條件的停修申請。</td></tr>";
+                    return;
+                }
+                var statusMap = {
+                    pending: "<span class='cf-tag cf-tag-warn'>審核中</span>",
+                    approved: "<span class='cf-tag cf-tag-success'>已核准</span>",
+                    rejected: "<span class='cf-tag cf-tag-error'>已駁回</span>",
+                };
+                tbody.innerHTML = data.requests.map(function(r) {
+                    var actions = r.status === "pending"
+                        ? "<button type='button' class='cf-btn cf-btn-success cf-btn-sm' data-approve='" + r.id + "' data-name='" + esc(r.student_name) + " × " + esc(r.course_name) + "'>核准</button> " +
+                          "<button type='button' class='cf-btn cf-btn-danger cf-btn-sm' data-reject='" + r.id + "' data-name='" + esc(r.student_name) + " × " + esc(r.course_name) + "'>駁回</button>"
+                        : "<span style='font-size:0.75rem; color:var(--cf-text-muted);'>" + esc(r.reviewed_at || "") + "</span>";
+                    return "<tr>" +
+                        "<td>" + esc(r.student_name) + "</td>" +
+                        "<td>" + esc(r.class_name || "-") + "</td>" +
+                        "<td>" + esc(r.course_name) + "</td>" +
+                        "<td class='num'>" + r.credits + "</td>" +
+                        "<td>" + esc(r.reason || "-") + "</td>" +
+                        "<td class='num'>" + esc(r.requested_at) + "</td>" +
+                        "<td>" + (statusMap[r.status] || r.status) + "</td>" +
+                        "<td style='text-align:right; white-space:nowrap;'>" + actions + "</td></tr>";
+                }).join("");
+
+                tbody.querySelectorAll('[data-approve]').forEach(function(btn) {
+                    btn.addEventListener('click', function() {
+                        askConfirm("核准停修", "確定核准「" + btn.dataset.name + "」的停修申請？核准後該筆選課將標記為已停修。", function() {
+                            review(btn.dataset.approve, "approve");
+                        });
+                    });
+                });
+                tbody.querySelectorAll('[data-reject]').forEach(function(btn) {
+                    btn.addEventListener('click', function() {
+                        askConfirm("駁回停修", "確定駁回「" + btn.dataset.name + "」的停修申請？", function() {
+                            review(btn.dataset.reject, "reject");
+                        });
+                    });
+                });
+            });
+    }
+
+    function review(id, action) {
+        cfFetchJSON('/api/admin/withdrawal/' + id + '/review/', {
+            method: 'POST',
+            body: { action: action }
+        })
+        .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }); })
+        .then(function(res) {
+            if (res.ok) { toast(res.d.message || '已處理'); loadWithdrawals(); }
+            else alertMsg(res.d['錯誤訊息'] || '處理失敗');
+        });
+    }
+
+    document.getElementById('wdReload').addEventListener('click', loadWithdrawals);
+    document.getElementById('wdStatus').addEventListener('change', loadWithdrawals);
+
+    // ---- 通用確認彈窗 ----
+    var confirmCb = null;
+    function askConfirm(title, msg, cb) {
+        document.getElementById('confirmTitle').textContent = title;
+        document.getElementById('confirmMsg').textContent = msg;
+        confirmCb = cb;
+        document.getElementById('confirmModal').classList.add('show');
+    }
+    document.getElementById('confirmYes').addEventListener('click', function() {
+        document.getElementById('confirmModal').classList.remove('show');
+        if (confirmCb) { confirmCb(); confirmCb = null; }
+    });
+
+    loadEnrollments();
+})();
+</script>
+{% endblock %}
