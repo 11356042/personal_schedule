@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+
+{% block title %}班級課表｜CampusFlow{% endblock %}
+
+{% block content %}
+<h1 class="cf-page-title">班級課表</h1>
+<p class="cf-page-sub">依學年、學期、系所、年級與班別查詢開課成功課程（僅顯示週一至五第 1–8 節）。</p>
+
+<div class="cf-filter-bar">
+    <div class="cf-field">
+        <label for="fYear">學年</label>
+        <select id="fYear" class="cf-select"></select>
+    </div>
+    <div class="cf-field">
+        <label for="fTerm">學期</label>
+        <select id="fTerm" class="cf-select">
+            <option value="1">第 1 學期</option>
+            <option value="2">第 2 學期</option>
+        </select>
+    </div>
+    <div class="cf-field">
+        <label for="fDept">系所</label>
+        <select id="fDept" class="cf-select"></select>
+    </div>
+    <div class="cf-field">
+        <label for="fGrade">年級</label>
+        <select id="fGrade" class="cf-select">
+            <option value="">全部</option>
+            <option value="1">1 年級</option>
+            <option value="2">2 年級</option>
+            <option value="3">3 年級</option>
+            <option value="4">4 年級</option>
+        </select>
+    </div>
+    <div class="cf-field">
+        <label for="fClass">班別</label>
+        <select id="fClass" class="cf-select"></select>
+    </div>
+</div>
+
+<div class="cf-card">
+    <div class="cf-card-title">
+        <span id="gridCaption">課表載入中...</span>
+        <span class="cf-tag cf-tag-info num" id="gridCount"></span>
+    </div>
+    <div class="cf-timetable">
+        <table class="cf-tt-table">
+            <thead>
+                <tr>
+                    <th style="width:52px;">節次</th>
+                    <th>星期一</th>
+                    <th>星期二</th>
+                    <th>星期三</th>
+                    <th>星期四</th>
+                    <th>星期五</th>
+                </tr>
+            </thead>
+            <tbody id="gridBody"></tbody>
+        </table>
+    </div>
+    <p style="margin-top:10px; font-size:0.8rem; color:var(--cf-text-muted);">
+        <span class="cf-tag cf-tag-required">必修</span>
+        <span class="cf-tag cf-tag-elective">選修</span>
+    </p>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/campusflow.js"></script>
+<script>
+(function() {
+    var state = { semesters: [], departments: [], classes: [] };
+    var fYear = document.getElementById('fYear');
+    var fTerm = document.getElementById('fTerm');
+    var fDept = document.getElementById('fDept');
+    var fGrade = document.getElementById('fGrade');
+    var fClass = document.getElementById('fClass');
+
+    document.getElementById('gridBody').innerHTML = cfBuildGridBody(8);
+
+    fetch('/api/schedule/class-options/')
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            state = data;
+
+            var years = [];
+            data.semesters.forEach(function(s) {
+                var m = s.label.match(/^([\d-]+)\s*學年/);
+                var y = m ? m[1] : s.label;
+                if (years.indexOf(y) === -1) years.push(y);
+            });
+            fYear.innerHTML = years.map(function(y) {
+                return "<option value='" + y + "'>" + y + " 學年</option>";
+            }).join("");
+
+            fDept.innerHTML = "<option value=''>全部系所</option>" +
+                data.departments.map(function(d) {
+                    return "<option value='" + d.id + "'>" + cfEscape(d.name) + "</option>";
+                }).join("");
+
+            fillClasses();
+        });
+
+    function fillClasses() {
+        var deptId = fDept.value;
+        var grade = fGrade.value;
+        var list = state.classes.filter(function(c) {
+            if (deptId && String(c.department_id) !== deptId) return false;
+            if (grade && String(c.grade) !== grade) return false;
+            return true;
+        });
+        fClass.innerHTML = list.length === 0
+            ? "<option value=''>（無符合班級）</option>"
+            : list.map(function(c) {
+                return "<option value='" + c.id + "'>" + cfEscape(c.name) + "</option>";
+            }).join("");
+        loadSchedule();
+    }
+
+    function currentSemesterId() {
+        var year = fYear.value;
+        var term = fTerm.value;
+        var match = state.semesters.filter(function(s) {
+            return s.label.indexOf(year) === 0 && s.label.indexOf("第 " + term + " 學期") > -1;
+        })[0];
+        if (match) return match.id;
+        var cur = state.semesters.filter(function(s) { return s.is_current; })[0];
+        return cur ? cur.id : "";
+    }
+
+    function loadSchedule() {
+        var classId = fClass.value;
+        if (!classId) {
+            document.getElementById('gridCaption').textContent = "請選擇班別";
+            return;
+        }
+        var params = new URLSearchParams({
+            semester_id: currentSemesterId(),
+            class_id: classId,
+        });
+        fetch('/api/schedule/class/?' + params.toString())
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                cfRenderCells(data.cells);
+                var label = [data.semester, data.class_name].filter(Boolean).join("　");
+                document.getElementById('gridCaption').textContent = label || "課表";
+                document.getElementById('gridCount').textContent = data.total_courses + " 門課";
+            });
+    }
+
+    [fYear, fTerm, fClass].forEach(function(el) {
+        el.addEventListener('change', loadSchedule);
+    });
+    fDept.addEventListener('change', function() {
+        fClass.value = "";
+        fillClasses();
+    });
+    fGrade.addEventListener('change', function() {
+        fClass.value = "";
+        fillClasses();
+    });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+
+{% block title %}授課課表｜CampusFlow{% endblock %}
+
+{% block content %}
+<h1 class="cf-page-title">授課課表</h1>
+<p class="cf-page-sub">僅顯示開課成功的課程，共 <span class="num">{{ course_count }}</span> 門。</p>
+
+<div class="cf-grid-12">
+    <div class="cf-col-7">
+        <div class="cf-card">
+            <div class="cf-card-title"><span>本學期授課時段</span></div>
+            <div class="cf-timetable">
+                <table class="cf-tt-table">
+                    <thead>
+                        <tr>
+                            <th style="width:52px;">節次</th>
+                            <th>星期一</th>
+                            <th>星期二</th>
+                            <th>星期三</th>
+                            <th>星期四</th>
+                            <th>星期五</th>
+                        </tr>
+                    </thead>
+                    <tbody id="gridBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="cf-col-5">
+        <div class="cf-card">
+            <div class="cf-card-title">
+                <span>授課清單</span>
+                <a href="/teacher/courses/" class="cf-btn cf-btn-outline cf-btn-sm">課程管理</a>
+            </div>
+            <table class="cf-table">
+                <thead>
+                    <tr>
+                        <th>課程</th>
+                        <th>時段</th>
+                        <th>修課人數</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in course_list %}
+                    <tr>
+                        <td>
+                            {{ c.name }}
+                            <div style="font-size:0.75rem; color:var(--cf-text-muted);">{{ c.location|default:"地點待定" }}　<span class="num">{{ c.credits|floatformat:"g" }}</span> 學分</div>
+                        </td>
+                        <td style="font-size:0.8rem;">{{ c.schedule_str|default:"-" }}</td>
+                        <td class="num">{{ c.enrolled_count }} / {{ c.capacity }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="3" style="color:var(--cf-text-muted);">目前沒有開課成功的課程。</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/campusflow.js"></script>
+<script>
+(function() {
+    var weekly = {{ weekly_json|safe }};
+    document.getElementById('gridBody').innerHTML = cfBuildGridBody(9);
+    var tbody = document.getElementById('gridBody');
+    for (var p = 1; p <= 9; p++) {
+        for (var d = 1; d <= 5; d++) {
+            var cell = weekly[d + "-" + p];
+            var td = tbody.querySelector("td[data-weekday='" + d + "'][data-period='" + p + "']");
+            if (!td) continue;
+            if (cell) {
+                td.classList.remove('cf-slot-free');
+                var cls = cell.course_type === "required" ? "cf-block-required" : "cf-block-elective";
+                td.innerHTML = "<div class='cf-course-block " + cls + "'><span class='cname'>" + cfEscape(cell.course_name) + "</span>" +
+                    (cell.location ? "<span class='cmeta'>" + cfEscape(cell.location) + "</span>" : "") + "</div>";
+            }
+        }
+    }
+})();
+</script>
+{% endblock %}

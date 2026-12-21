@@ -4,7 +4,7 @@ from login.models import UserProfile, SchoolClass
 
 
 class Command(BaseCommand):
-    help = "初始化建立測試帳號 (11356088 與 alice)"
+    help = "初始化建立測試帳號 (11356088、alice、admin01)"
 
     def handle(self, *args, **options):
 
@@ -70,5 +70,35 @@ class Command(BaseCommand):
             self.style.SUCCESS(
                 "[老師設定成功] alice / 姓名："
                 + profile2.real_name
+            )
+        )
+
+        # =================================
+        # 3. 建立管理員測試帳號
+        # =================================
+        u3, created3 = User.objects.get_or_create(
+            username="admin01"
+        )
+
+        u3.set_password("Admin12345")
+        u3.save()
+
+        profile3, _ = UserProfile.objects.get_or_create(
+            user=u3,
+            defaults={
+                "role": "admin",
+                "real_name": "系統管理員",
+            }
+        )
+
+        profile3.role = "admin"
+        profile3.real_name = "系統管理員"
+        profile3.student_id = None
+        profile3.school_class = None
+        profile3.save()
+
+        self.stdout.write(
+            self.style.SUCCESS(
+                "[管理員設定成功] admin01 / Admin12345"
             )
         )
