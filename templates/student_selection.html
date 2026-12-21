@@ -1,0 +1,398 @@
+{% extends "base.html" %}
+
+{% block title %}選課系統｜CampusFlow{% endblock %}
+
+{% block content %}
+<h1 class="cf-page-title">選課系統</h1>
+<p class="cf-page-sub">
+    {% if semester_label %}{{ semester_label }}｜{% endif %}
+    先選先贏；左下即時課表可點擊空堂加選，右側卡片可檢視大綱。
+</p>
+
+{% if not cf_enrollment_open %}
+<div class="cf-banner cf-banner-error">目前非選課期間，選課系統已鎖定，加退選功能停用。</div>
+{% endif %}
+
+<div class="cf-filter-bar">
+    <div class="cf-field" style="flex:2;">
+        <label for="fKeyword">關鍵字搜尋（課名或教師）</label>
+        <input type="text" id="fKeyword" class="cf-input" placeholder="輸入課程名稱或教師姓名">
+    </div>
+    <div class="cf-field">
+        <label for="fType">修別</label>
+        <select id="fType" class="cf-select">
+            <option value="">全部</option>
+            <option value="required">必修</option>
+            <option value="elective">選修</option>
+        </select>
+    </div>
+    <div class="cf-field">
+        <label for="fWeekday">星期</label>
+        <select id="fWeekday" class="cf-select">
+            <option value="">全部</option>
+            <option value="1">星期一</option>
+            <option value="2">星期二</option>
+            <option value="3">星期三</option>
+            <option value="4">星期四</option>
+            <option value="5">星期五</option>
+            <option value="6">星期六</option>
+            <option value="7">星期日</option>
+        </select>
+    </div>
+    <div class="cf-field" style="flex:0 0 auto; display:flex; align-items:center; gap:6px;">
+        <input type="checkbox" id="fNoConflict" style="width:16px; height:16px;">
+        <label for="fNoConflict" style="margin:0; cursor:pointer;">只顯示不衝堂課程</label>
+    </div>
+    <button type="button" class="cf-btn cf-btn-outline" id="fClear">清除條件</button>
+</div>
+
+<div class="cf-grid-12">
+    <div class="cf-col-7">
+        <div class="cf-card">
+            <div class="cf-card-title">
+                <span>本學期即時課表（週一至五 第 1–9 節）</span>
+                <span class="cf-tag cf-tag-info num" id="summaryTag"></span>
+            </div>
+            <div class="cf-timetable">
+                <table class="cf-tt-table">
+                    <thead>
+                        <tr>
+                            <th style="width:52px;">節次</th>
+                            <th>星期一</th>
+                            <th>星期二</th>
+                            <th>星期三</th>
+                            <th>星期四</th>
+                            <th>星期五</th>
+                        </tr>
+                    </thead>
+                    <tbody id="gridBody"></tbody>
+                </table>
+            </div>
+            <p style="margin-top:10px; font-size:0.8rem; color:var(--cf-text-muted);">
+                滑鼠移入右側課程卡片可預覽時段；點擊空堂（＋）可檢視該時段可選課程。
+            </p>
+        </div>
+    </div>
+
+    <div class="cf-col-5">
+        <div class="cf-card">
+            <div class="cf-tabs">
+                <button type="button" class="cf-tab active" data-tab="available">可選課程</button>
+                <button type="button" class="cf-tab" data-tab="mine">已選清單</button>
+            </div>
+            <div id="tabAvailable">
+                <div id="courseCards"></div>
+            </div>
+            <div id="tabMine" style="display:none;">
+                <div id="myCards"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="cf-modal-overlay" id="syllabusModal">
+    <div class="cf-modal">
+        <h3 id="syllabusTitle">課程大綱</h3>
+        <div id="syllabusBody" style="white-space:pre-wrap; font-size:0.9rem;"></div>
+        <div class="foot">
+            <button type="button" class="cf-btn cf-btn-outline" data-close="syllabusModal">關閉</button>
+        </div>
+    </div>
+</div>
+
+<div class="cf-modal-overlay" id="slotModal">
+    <div class="cf-modal">
+        <h3 id="slotTitle">時段可選課程</h3>
+        <div id="slotList"></div>
+        <div class="foot">
+            <button type="button" class="cf-btn cf-btn-outline" data-close="slotModal">關閉</button>
+        </div>
+    </div>
+</div>
+
+<div id="toast" class="cf-toast"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/campusflow.js"></script>
+<script>
+(function() {
+    var enrollmentOpen = {{ cf_enrollment_open|yesno:"true,false" }};
+    var state = { courses: [], enrolled: {}, occupied: {}, tab: "available" };
+    var toastEl = document.getElementById('toast');
+
+    function toast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        setTimeout(function() { toastEl.classList.remove('show'); }, 2500);
+    }
+    function esc(t) {
+        var d = document.createElement('div');
+        d.textContent = t == null ? '' : String(t);
+        return d.innerHTML;
+    }
+
+    document.getElementById('gridBody').innerHTML = cfBuildGridBody(9);
+
+    document.querySelectorAll('.cf-tab').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            document.querySelectorAll('.cf-tab').forEach(function(b) { b.classList.remove('active'); });
+            btn.classList.add('active');
+            state.tab = btn.dataset.tab;
+            document.getElementById('tabAvailable').style.display = state.tab === "available" ? "" : "none";
+            document.getElementById('tabMine').style.display = state.tab === "mine" ? "" : "none";
+            renderCards();
+        });
+    });
+
+    document.querySelectorAll('[data-close]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            document.getElementById(btn.dataset.close).classList.remove('show');
+        });
+    });
+
+    var WEEKDAY_CN = {1: "一", 2: "二", 3: "三", 4: "四", 5: "五", 6: "六", 7: "日"};
+
+    function slotText(course) {
+        var byDay = {};
+        (course.schedules || []).forEach(function(s) {
+            (byDay[s.weekday] = byDay[s.weekday] || []).push(s.period);
+        });
+        return Object.keys(byDay).sort(function(a, b) { return a - b; }).map(function(d) {
+            var ps = byDay[d].sort(function(a, b) { return a - b; });
+            return "星期" + (WEEKDAY_CN[d] || d) + " 第" + ps.join(",") + "節";
+        }).join("、") || "無時段";
+    }
+
+    function teacherOf(course) { return course.teacher_name || ""; }
+
+    function conflictsMine(course) {
+        return (course.schedules || []).some(function(s) {
+            return !!state.occupied[s.weekday + "-" + s.period];
+        });
+    }
+
+    function renderGrid() {
+        document.querySelectorAll("#gridBody td[data-weekday]").forEach(function(td) {
+            td.innerHTML = "";
+            td.classList.remove('cf-slot-preview', 'cf-slot-conflict');
+            var key = td.dataset.weekday + "-" + td.dataset.period;
+            if (state.occupied[key]) {
+                var cell = state.occupied[key];
+                var cls = cell.course_type === "required" ? "cf-block-required" : "cf-block-elective";
+                td.innerHTML = "<div class='cf-course-block " + cls + "'><span class='cname'>" + esc(cell.course_name) + "</span>" +
+                    "<span class='cmeta'>" + esc([cell.teacher, cell.location].filter(Boolean).join("　")) + "</span></div>";
+            } else {
+                td.classList.add('cf-slot-free');
+                td.textContent = "+";
+                td.onclick = function() { openSlotModal(td.dataset.weekday, td.dataset.period); };
+            }
+        });
+    }
+
+    function clearPreview() {
+        document.querySelectorAll("#gridBody td").forEach(function(td) {
+            td.classList.remove('cf-slot-preview', 'cf-slot-conflict');
+        });
+    }
+
+    function previewCourse(course, on) {
+        clearPreview();
+        if (!on) return;
+        (course.schedules || []).forEach(function(s) {
+            var td = document.querySelector(
+                "#gridBody td[data-weekday='" + s.weekday + "'][data-period='" + s.period + "']"
+            );
+            if (!td) return;
+            if (state.occupied[s.weekday + "-" + s.period]) td.classList.add('cf-slot-conflict');
+            else td.classList.add('cf-slot-preview');
+        });
+    }
+
+    function courseCard(course, mine) {
+        var tags = [];
+        tags.push(course.course_type === "required"
+            ? "<span class='cf-tag cf-tag-required'>必修</span>"
+            : "<span class='cf-tag cf-tag-elective'>選修</span>");
+        if (course.group_name) tags.push("<span class='cf-tag cf-tag-info'>" + esc(course.group_name) + "</span>");
+        var remaining = course.capacity - course.enrolled_count;
+        if (mine && conflictsMine(course)) tags.push("<span class='cf-tag cf-tag-error'>衝堂</span>");
+        else if (!mine && remaining > 0 && remaining < 5) tags.push("<span class='cf-tag cf-tag-warn'>餘額剩 " + remaining + "</span>");
+        if (mine && course.note) tags.push("<span class='cf-tag cf-tag-info'>備註：" + esc(course.note) + "</span>");
+
+        var action;
+        if (mine) {
+            action = "<button type='button' class='cf-btn cf-btn-danger cf-btn-sm' " + (enrollmentOpen ? "" : "disabled") +
+                " onclick=\"window.__drop(" + course.id + ")\">退選</button>";
+        } else {
+            var disabled = !enrollmentOpen || course.full || !course.is_open_success;
+            var label = course.full ? "已額滿" : (course.is_open_success ? "加選" : "未開課");
+            action = "<button type='button' class='cf-btn cf-btn-primary cf-btn-sm' " + (disabled ? "disabled" : "") +
+                " onclick=\"window.__enroll(" + course.id + ")\">" + label + "</button>";
+        }
+
+        return "<div class='cf-course-card' data-course-id='" + course.id + "'>" +
+            "<div class='head'><span class='title' onclick=\"window.__syllabus(" + course.id + ")\">" + esc(course.name) + "</span></div>" +
+            "<div class='meta'>" + esc(slotText(course)) + "　" + esc(course.location || "地點待定") + "　" + esc(teacherOf(course) || "-") + "</div>" +
+            "<div class='meta'><span class='num'>" + course.credits + "</span> 學分　已選 <span class='num'>" + course.enrolled_count +
+            "</span>/<span class='num'>" + course.capacity + "</span></div>" +
+            "<div class='tags'>" + tags.join("") + "</div>" +
+            "<div class='foot'>" + action + "</div>" +
+            "</div>";
+    }
+
+    function filtered() {
+        var kw = document.getElementById('fKeyword').value.trim().toLowerCase();
+        var type = document.getElementById('fType').value;
+        var wd = document.getElementById('fWeekday').value;
+        var noConflict = document.getElementById('fNoConflict').checked;
+
+        return state.courses.filter(function(c) {
+            if (kw && c.name.toLowerCase().indexOf(kw) === -1 &&
+                teacherOf(c).toLowerCase().indexOf(kw) === -1) return false;
+            if (type && c.course_type !== type) return false;
+            if (wd && !(c.schedules || []).some(function(s) { return String(s.weekday) === wd; })) return false;
+            if (noConflict && conflictsMine(c)) return false;
+            return true;
+        });
+    }
+
+    function renderCards() {
+        var avail = document.getElementById('courseCards');
+        var mine = document.getElementById('myCards');
+
+        var availableList = filtered().filter(function(c) { return !state.enrolled[c.id]; });
+        var myList = state.courses.filter(function(c) { return state.enrolled[c.id]; });
+
+        avail.innerHTML = availableList.length
+            ? availableList.map(function(c) { return courseCard(c, false); }).join("")
+            : "<p style='color:var(--cf-text-muted);'>沒有符合條件的課程。</p>";
+        mine.innerHTML = myList.length
+            ? myList.map(function(c) { return courseCard(c, true); }).join("")
+            : "<p style='color:var(--cf-text-muted);'>目前還沒有已選的課程。</p>";
+
+        document.querySelectorAll("#courseCards .cf-course-card, #myCards .cf-course-card").forEach(function(el) {
+            var id = parseInt(el.dataset.courseId, 10);
+            var course = state.courses.find(function(c) { return c.id === id; });
+            el.addEventListener('mouseenter', function() { previewCourse(course, true); });
+            el.addEventListener('mouseleave', function() { clearPreview(); });
+        });
+    }
+
+    function openSlotModal(weekday, period) {
+        var list = state.courses.filter(function(c) {
+            return (c.schedules || []).some(function(s) {
+                return s.weekday === parseInt(weekday, 10) && s.period === parseInt(period, 10);
+            });
+        });
+        var html = "<p style='font-size:0.85rem; color:var(--cf-text-muted); margin-bottom:10px;'>";
+        if (state.occupied[weekday + "-" + period]) {
+            html += "目前已選：" + esc(state.occupied[weekday + "-" + period].course_name) + "　";
+            html += "<button type='button' class='cf-btn cf-btn-danger cf-btn-sm' " + (enrollmentOpen ? "" : "disabled") +
+                " onclick=\"window.__drop(" + state.occupied[weekday + "-" + period].course_id + ")\">退選</button>";
+        } else {
+            html += "目前為空堂。";
+        }
+        html += "</p>";
+
+        var options = list.filter(function(c) { return !state.enrolled[c.id]; });
+        if (options.length === 0) {
+            html += "<p style='color:var(--cf-text-muted); font-size:0.88rem;'>這個時段沒有其他可選課程。</p>";
+        } else {
+            options.forEach(function(c) {
+                var disabled = !enrollmentOpen || c.full || !c.is_open_success || conflictsMine(c);
+                var label = c.full ? "額滿" : (conflictsMine(c) ? "衝堂" : "加選");
+                html += "<div style='display:flex; align-items:center; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--cf-border);'>" +
+                    "<span>" + esc(c.name) + "　<span class='num' style='color:var(--cf-text-muted);'>" + slotText(c) + "</span></span>" +
+                    "<button type='button' class='cf-btn cf-btn-primary cf-btn-sm' " + (disabled ? "disabled" : "") +
+                    " onclick=\"window.__enroll(" + c.id + ")\">" + label + "</button></div>";
+            });
+        }
+        document.getElementById('slotTitle').textContent = "星期" + weekday + " 第 " + period + " 節";
+        document.getElementById('slotList').innerHTML = html;
+        document.getElementById('slotModal').classList.add('show');
+    }
+
+    function loadData() {
+        fetch('/api/student/courses/')
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                state.courses = data.courses || [];
+                state.enrolled = {};
+                state.occupied = {};
+                state.courses.forEach(function(c) {
+                    if (c.enrolled) {
+                        state.enrolled[c.id] = true;
+                        (c.schedules || []).forEach(function(s) {
+                            state.occupied[s.weekday + "-" + s.period] = {
+                                course_id: c.id, course_name: c.name,
+                                course_type: c.course_type,
+                                teacher: teacherOf(c), location: c.location,
+                            };
+                        });
+                    }
+                });
+                document.getElementById('summaryTag').textContent =
+                    "已選 " + (data.my_course_count || 0) + " 門　" + (data.my_total_credits || 0) + " 學分";
+                renderGrid();
+                renderCards();
+            });
+    }
+
+    window.__enroll = function(courseId) {
+        cfFetchJSON('/api/student/enroll/', {
+            method: 'POST',
+            body: { course_id: courseId }
+        })
+        .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }); })
+        .then(function(res) {
+            if (res.ok) {
+                toast(res.d.message || '加選成功');
+                loadData();
+            } else {
+                toast(res.d['錯誤訊息'] || '加選失敗');
+            }
+        });
+    };
+
+    window.__drop = function(courseId) {
+        cfFetchJSON('/api/student/drop/', {
+            method: 'POST',
+            body: { course_id: courseId }
+        })
+        .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }); })
+        .then(function(res) {
+            if (res.ok) {
+                toast(res.d.message || '退選成功');
+                loadData();
+            } else {
+                toast(res.d['錯誤訊息'] || '退選失敗');
+            }
+        });
+    };
+
+    window.__syllabus = function(courseId) {
+        fetch('/api/student/course/' + courseId + '/syllabus/')
+            .then(function(r) { return r.json(); })
+            .then(function(d) {
+                document.getElementById('syllabusTitle').textContent = (d.name || "課程") + "　大綱";
+                document.getElementById('syllabusBody').textContent = d.syllabus || "老師尚未填寫教學大綱。";
+                document.getElementById('syllabusModal').classList.add('show');
+            });
+    };
+
+    ['fKeyword', 'fType', 'fWeekday', 'fNoConflict'].forEach(function(id) {
+        document.getElementById(id).addEventListener('input', renderCards);
+    });
+    document.getElementById('fClear').addEventListener('click', function() {
+        document.getElementById('fKeyword').value = "";
+        document.getElementById('fType').value = "";
+        document.getElementById('fWeekday').value = "";
+        document.getElementById('fNoConflict').checked = false;
+        renderCards();
+    });
+
+    loadData();
+})();
+</script>
+{% endblock %}

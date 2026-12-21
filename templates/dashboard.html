@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}當日課表{% endblock %}
+{% block content %}
+<h2>當日課表</h2>
+{% if today_schedule %}
+<table style="width:100%; border-collapse:collapse;">
+    <thead>
+        <tr style="background:#414d6b; color:#fff;">
+            <th style="padding:10px; border:1px solid #ddd;">節次</th>
+            <th style="padding:10px; border:1px solid #ddd;">課程名稱</th>
+            {% if role == 'teacher' %}
+            <th style="padding:10px; border:1px solid #ddd;">修課人數</th>
+            {% endif %}
+        </tr>
+    </thead>
+    <tbody>
+        {% for item in today_schedule %}
+        <tr>
+            <td style="padding:10px; border:1px solid #ddd; text-align:center;">第{{ item.period }}節</td>
+            <td style="padding:10px; border:1px solid #ddd;">{{ item.course_name }}</td>
+            {% if role == 'teacher' %}
+            <td style="padding:10px; border:1px solid #ddd; text-align:center;">{{ item.enrolled_count }} 人</td>
+            {% endif %}
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<div class="empty-state">今日無課程</div>
+{% endif %}
+{% endblock %}

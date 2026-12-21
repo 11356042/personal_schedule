@@ -1,0 +1,298 @@
+{% extends "base.html" %}
+
+{% block title %}選修課程總覽｜CampusFlow{% endblock %}
+
+{% block content %}
+<h1 class="cf-page-title">選修課程總覽</h1>
+<p class="cf-page-sub">本區為全校唯一顯示「課號」的介面；學分數僅可設定 <span class="num">0.5</span> 至 <span class="num">5.0</span>，超出範圍將以錯誤彈窗阻擋送出。</p>
+
+<div class="cf-card">
+    <div class="cf-card-title">
+        <span>全部課程（{{ courses|length }} 門）</span>
+        <button type="button" class="cf-btn cf-btn-primary" id="openCreate">新增課程</button>
+    </div>
+    <table class="cf-table">
+        <thead>
+            <tr>
+                <th>課號</th>
+                <th>科目名稱</th>
+                <th>必選修</th>
+                <th>組別</th>
+                <th>學分</th>
+                <th>人數上限</th>
+                <th>已選</th>
+                <th>開課門檻</th>
+                <th>開課狀態</th>
+                <th>老師</th>
+                <th>地點</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for c in courses %}
+            <tr>
+                <td class="num">{{ c.course_code }}</td>
+                <td>{{ c.name }}</td>
+                <td>
+                    {% if c.course_type == 'required' %}
+                    <span class="cf-tag cf-tag-required">必修</span>
+                    {% else %}
+                    <span class="cf-tag cf-tag-elective">選修</span>
+                    {% endif %}
+                </td>
+                <td>{{ c.group_name|default:"-" }}</td>
+                <td class="num">{{ c.credits|floatformat:"g" }}</td>
+                <td class="num">{{ c.capacity }}</td>
+                <td class="num">{{ c.enrolled_count }}</td>
+                <td class="num">≥ {{ c.min_open }}</td>
+                <td>
+                    {% if c.is_open_success %}
+                    <span class="cf-tag cf-tag-success">開課成功</span>
+                    {% else %}
+                    <span class="cf-tag cf-tag-warn">未達門檻</span>
+                    {% endif %}
+                </td>
+                <td>{{ c.teacher.profile.real_name|default:"-" }}</td>
+                <td>{{ c.location|default:"-" }}</td>
+                <td style="white-space:nowrap;">
+                    <button type="button" class="cf-btn cf-btn-outline cf-btn-sm" data-edit="{{ c.id }}">編輯</button>
+                    <button type="button" class="cf-btn cf-btn-danger cf-btn-sm" data-delete="{{ c.id }}" data-name="{{ c.name }}">刪除</button>
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="12" style="color:var(--cf-text-muted);">尚無課程。</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="cf-modal-overlay" id="courseModal">
+    <div class="cf-modal">
+        <h3 id="courseModalTitle">新增課程</h3>
+        <form id="courseForm" onsubmit="return false;">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px 14px;">
+                <div class="cf-field" id="codeField">
+                    <label for="fCode">課號</label>
+                    <input type="text" id="fCode" class="cf-input num" placeholder="例：CS999">
+                </div>
+                <div class="cf-field">
+                    <label for="fName">科目名稱</label>
+                    <input type="text" id="fName" class="cf-input" required>
+                </div>
+                <div class="cf-field">
+                    <label for="fCredits">學分（0.5～5.0）</label>
+                    <input type="number" id="fCredits" class="cf-input num" step="0.5" min="0.5" max="5" required>
+                </div>
+                <div class="cf-field">
+                    <label for="fCapacity">人數上限</label>
+                    <input type="number" id="fCapacity" class="cf-input num" min="1" required>
+                </div>
+                <div class="cf-field">
+                    <label for="fType">必選修</label>
+                    <select id="fType" class="cf-select">
+                        <option value="elective">選修</option>
+                        <option value="required">必修</option>
+                    </select>
+                </div>
+                <div class="cf-field">
+                    <label for="fGroup">組別（可留空）</label>
+                    <input type="text" id="fGroup" class="cf-input">
+                </div>
+                <div class="cf-field">
+                    <label for="fLocation">上課地點（可留空）</label>
+                    <input type="text" id="fLocation" class="cf-input">
+                </div>
+                <div class="cf-field">
+                    <label for="fMinOpen">最低開課人數</label>
+                    <input type="number" id="fMinOpen" class="cf-input num" min="0" value="1">
+                </div>
+                <div class="cf-field" style="grid-column:1 / -1;">
+                    <label for="fTeacher">授課老師（可留空）</label>
+                    <select id="fTeacher" class="cf-select">
+                        <option value="">— 不指派 —</option>
+                        {% for t in teachers %}
+                        <option value="{{ t.id }}">{{ t.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="foot">
+                <button type="button" class="cf-btn cf-btn-outline" data-close="courseModal">取消</button>
+                <button type="button" class="cf-btn cf-btn-primary" id="courseSubmit">建立</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="cf-modal-overlay" id="alertModal">
+    <div class="cf-modal">
+        <h3>操作提示</h3>
+        <p id="alertMsg" style="font-size:0.92rem;"></p>
+        <div class="foot">
+            <button type="button" class="cf-btn cf-btn-primary" data-close="alertModal">確認</button>
+        </div>
+    </div>
+</div>
+
+<div class="cf-modal-overlay" id="confirmModal">
+    <div class="cf-modal">
+        <h3>確認刪除</h3>
+        <p id="confirmMsg" style="font-size:0.92rem;"></p>
+        <div class="foot">
+            <button type="button" class="cf-btn cf-btn-outline" data-close="confirmModal">取消</button>
+            <button type="button" class="cf-btn cf-btn-danger" id="confirmYes">刪除</button>
+        </div>
+    </div>
+</div>
+
+<div id="toast" class="cf-toast"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/campusflow.js"></script>
+<script>
+(function() {
+    var COURSE_DATA = {};
+    {% for c in courses %}
+    COURSE_DATA[{{ c.id }}] = {
+        course_code: "{{ c.course_code|escapejs }}",
+        name: "{{ c.name|escapejs }}",
+        credits: {{ c.credits }},
+        capacity: {{ c.capacity }},
+        course_type: "{{ c.course_type }}",
+        group_name: "{{ c.group_name|escapejs }}",
+        location: "{{ c.location|escapejs }}",
+        min_open: {{ c.min_open }},
+        teacher_id: {{ c.teacher_id|default:"null" }}
+    };
+    {% endfor %}
+
+    var toastEl = document.getElementById('toast');
+    function toast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        setTimeout(function() { toastEl.classList.remove('show'); }, 2500);
+    }
+    function alertMsg(msg) {
+        document.getElementById('alertMsg').textContent = msg;
+        document.getElementById('alertModal').classList.add('show');
+    }
+    document.querySelectorAll('[data-close]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            document.getElementById(btn.dataset.close).classList.remove('show');
+        });
+    });
+
+    function validateCredits(value) {
+        var num = parseFloat(value);
+        if (isNaN(num) || num < 0.5 || num > 5.0) {
+            alertMsg("學分數必須介於 0.5 至 5.0 之間，請重新輸入。");
+            return false;
+        }
+        return true;
+    }
+
+    var editingId = null;
+
+    document.getElementById('openCreate').addEventListener('click', function() {
+        editingId = null;
+        document.getElementById('courseModalTitle').textContent = "新增課程";
+        document.getElementById('courseSubmit').textContent = "建立";
+        document.getElementById('codeField').style.display = "";
+        document.getElementById('fCode').value = "";
+        document.getElementById('fCode').required = true;
+        document.getElementById('fName').value = "";
+        document.getElementById('fCredits').value = "3";
+        document.getElementById('fCapacity').value = "50";
+        document.getElementById('fType').value = "elective";
+        document.getElementById('fGroup').value = "";
+        document.getElementById('fLocation').value = "";
+        document.getElementById('fMinOpen').value = "1";
+        document.getElementById('fTeacher').value = "";
+        document.getElementById('courseModal').classList.add('show');
+    });
+
+    document.querySelectorAll('[data-edit]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            editingId = parseInt(btn.dataset.edit, 10);
+            var c = COURSE_DATA[editingId];
+            document.getElementById('courseModalTitle').textContent = "編輯課程：" + c.course_code;
+            document.getElementById('courseSubmit').textContent = "儲存";
+            document.getElementById('codeField').style.display = "none";
+            document.getElementById('fCode').required = false;
+            document.getElementById('fCode').value = c.course_code;
+            document.getElementById('fName').value = c.name;
+            document.getElementById('fCredits').value = c.credits;
+            document.getElementById('fCapacity').value = c.capacity;
+            document.getElementById('fType').value = c.course_type;
+            document.getElementById('fGroup').value = c.group_name;
+            document.getElementById('fLocation').value = c.location;
+            document.getElementById('fMinOpen').value = c.min_open;
+            document.getElementById('fTeacher').value = c.teacher_id || "";
+            document.getElementById('courseModal').classList.add('show');
+        });
+    });
+
+    document.getElementById('courseSubmit').addEventListener('click', function() {
+        if (!validateCredits(document.getElementById('fCredits').value)) return;
+
+        var payload = {
+            name: document.getElementById('fName').value,
+            credits: parseFloat(document.getElementById('fCredits').value),
+            capacity: parseInt(document.getElementById('fCapacity').value, 10),
+            course_type: document.getElementById('fType').value,
+            group_name: document.getElementById('fGroup').value,
+            location: document.getElementById('fLocation').value,
+            min_open: parseInt(document.getElementById('fMinOpen').value, 10) || 0,
+            teacher_id: document.getElementById('fTeacher').value ? parseInt(document.getElementById('fTeacher').value, 10) : null,
+            is_open: true
+        };
+
+        var url;
+        if (editingId === null) {
+            payload.course_code = document.getElementById('fCode').value;
+            payload.schedules = [];
+            url = '/api/admin/course/create/';
+        } else {
+            url = '/api/admin/course/' + editingId + '/update/';
+        }
+
+        cfFetchJSON(url, { method: 'POST', body: payload })
+            .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }); })
+            .then(function(res) {
+                if (res.ok) {
+                    toast(res.d.message || '已儲存');
+                    setTimeout(function() { window.location.reload(); }, 600);
+                } else {
+                    alertMsg(res.d['錯誤訊息'] || '操作失敗');
+                }
+            });
+    });
+
+    var deleteTarget = null;
+    document.querySelectorAll('[data-delete]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            deleteTarget = parseInt(btn.dataset.delete, 10);
+            document.getElementById('confirmMsg').textContent =
+                "確定刪除課程「" + btn.dataset.name + "」？此操作無法復原。";
+            document.getElementById('confirmModal').classList.add('show');
+        });
+    });
+
+    document.getElementById('confirmYes').addEventListener('click', function() {
+        if (deleteTarget === null) return;
+        cfFetchJSON('/api/admin/course/' + deleteTarget + '/delete/', { method: 'POST', body: {} })
+            .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }); })
+            .then(function(res) {
+                document.getElementById('confirmModal').classList.remove('show');
+                if (res.ok) {
+                    toast(res.d.message || '已刪除');
+                    setTimeout(function() { window.location.reload(); }, 600);
+                } else {
+                    alertMsg(res.d['錯誤訊息'] || '刪除失敗');
+                }
+            });
+    });
+})();
+</script>
+{% endblock %}

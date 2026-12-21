@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+
+{% block title %}上課點名｜CampusFlow{% endblock %}
+
+{% block content %}
+<h1 class="cf-page-title">上課點名</h1>
+<p class="cf-page-sub">針對已授課的課程進行出缺勤紀錄。</p>
+
+<div class="cf-card">
+    <form method="get" action="/teacher/attendance/" class="cf-filter-bar" style="padding:0; margin-bottom:0;">
+        <div class="cf-field" style="flex:2;">
+            <label for="course_id">課程</label>
+            <select name="course_id" id="course_id" class="cf-select">
+                <option value="">— 請選擇課程 —</option>
+                {% for c in courses %}
+                <option value="{{ c.id }}" {% if selected_course and selected_course.id == c.id %}selected{% endif %}>{{ c.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="cf-field">
+            <label for="date">日期</label>
+            <input type="date" name="date" id="date" class="cf-input num" value="{{ record_date }}">
+        </div>
+        <button type="submit" class="cf-btn cf-btn-primary">載入名單</button>
+    </form>
+</div>
+
+{% if selected_course %}
+<div class="cf-card">
+    <div class="cf-card-title">
+        <span>{{ selected_course.name }}　<span style="font-weight:400; color:var(--cf-text-muted);">（{{ record_date }}）</span></span>
+    </div>
+    <table class="cf-table">
+        <thead>
+            <tr>
+                <th>學號</th>
+                <th>姓名</th>
+                <th>班級</th>
+                <th>出缺勤</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in roster %}
+            <tr>
+                <td class="num">{{ r.student_id|default:"-" }}</td>
+                <td>{{ r.real_name }}</td>
+                <td>{{ r.class_name|default:"-" }}</td>
+                <td>
+                    <select id="att-{{ r.enrollment_id }}" class="cf-select" style="width:110px;">
+                        <option value="present" {% if r.status == 'present' %}selected{% endif %}>出席</option>
+                        <option value="absent" {% if r.status == 'absent' %}selected{% endif %}>缺席</option>
+                        <option value="late" {% if r.status == 'late' %}selected{% endif %}>遲到</option>
+                    </select>
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" style="color:var(--cf-text-muted);">此課程尚無學生選修。</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% if roster %}
+    <div style="margin-top:14px; text-align:right;">
+        <button type="button" class="cf-btn cf-btn-primary" id="attSave">儲存點名紀錄</button>
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+
+<div id="toast" class="cf-toast"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/campusflow.js"></script>
+{% if roster %}
+<script>
+(function() {
+    var toastEl = document.getElementById('toast');
+    function toast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        setTimeout(function() { toastEl.classList.remove('show'); }, 2500);
+    }
+
+    document.getElementById('attSave').addEventListener('click', function() {
+        var records = [];
+        document.querySelectorAll("select[id^='att-']").forEach(function(sel) {
+            var eid = sel.id.replace('att-', '');
+            records.push({ enrollment_id: parseInt(eid, 10), status: sel.value });
+        });
+        cfFetchJSON('/api/teacher/attendance/save/', {
+            method: 'POST',
+            body: { course_id: {{ selected_course.id }}, date: '{{ record_date }}', records: records }
+        })
+        .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }); })
+        .then(function(res) {
+            toast(res.ok ? (res.d.message || '已儲存') : (res.d['錯誤訊息'] || '儲存失敗'));
+        });
+    });
+})();
+</script>
+{% endif %}
+{% endblock %}

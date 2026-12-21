@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+
+{% block title %}停修管理｜CampusFlow{% endblock %}
+
+{% block content %}
+<h1 class="cf-page-title">停修管理</h1>
+<p class="cf-page-sub">
+    {% if semester %}{{ semester.label }}｜{% endif %}
+    停修申請期限：{{ deadline|default:"未定" }}；停修後總學分不得低於 <span class="num">{{ min_credits|floatformat:"g" }}</span> 學分。
+</p>
+
+{% if deadline_passed %}
+<div class="cf-banner cf-banner-error">已超過停修申請期限，目前無法提出新申請。</div>
+{% endif %}
+
+<div class="cf-card">
+    <div class="cf-card-title">
+        <span>本學期在修課程</span>
+        <span class="cf-tag cf-tag-info num">總學分 {{ total_credits|floatformat:"g" }}</span>
+    </div>
+    <table class="cf-table">
+        <thead>
+            <tr>
+                <th>課程名稱</th>
+                <th>學分</th>
+                <th>時段</th>
+                <th>停修後總學分</th>
+                <th>狀態</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for c in course_list %}
+            <tr>
+                <td>{{ c.name }}</td>
+                <td class="num">{{ c.credits|floatformat:"g" }}</td>
+                <td>{{ c.schedule_text }}</td>
+                <td class="num {% if c.would_total < min_credits %}cf-tag cf-tag-error{% endif %}">{{ c.would_total|floatformat:"g" }}</td>
+                <td>
+                    {% if c.pending %}
+                    <span class="cf-tag cf-tag-warn">審核中</span>
+                    {% else %}
+                    <span class="cf-tag cf-tag-success">在修中</span>
+                    {% endif %}
+                </td>
+                <td style="text-align:right;">
+                    {% if not c.pending and not deadline_passed %}
+                    <button type="button" class="cf-btn cf-btn-danger cf-btn-sm"
+                            data-enrollment="{{ c.enrollment_id }}" data-course="{{ c.name }}">申請停修</button>
+                    {% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" style="color:var(--cf-text-muted);">目前沒有在修課程。</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="cf-card">
+    <div class="cf-card-title">申請紀錄</div>
+    <table class="cf-table">
+        <thead>
+            <tr>
+                <th>課程</th>
+                <th>申請時間</th>
+                <th>原因</th>
+                <th>審核狀態</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in requests %}
+            <tr>
+                <td>{{ r.enrollment.course.name }}</td>
+                <td class="num">{{ r.requested_at|date:"Y-m-d H:i" }}</td>
+                <td>{{ r.reason|default:"-" }}</td>
+                <td>
+                    {% if r.status == 'pending' %}<span class="cf-tag cf-tag-warn">審核中</span>
+                    {% elif r.status == 'approved' %}<span class="cf-tag cf-tag-success">已核准</span>
+                    {% else %}<span class="cf-tag cf-tag-error">已駁回</span>{% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" style="color:var(--cf-text-muted);">尚無停修申請紀錄。</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="cf-modal-overlay" id="wdModal">
+    <div class="cf-modal">
+        <h3>申請停修</h3>
+        <p id="wdCourseName" style="font-size:0.92rem;"></p>
+        <div class="cf-field">
+            <label for="wdReason">停修原因（選填）</label>
+            <input type="text" id="wdReason" class="cf-input" maxlength="200" placeholder="例：重修衝堂、職涯規劃調整">
+        </div>
+        <div class="foot">
+            <button type="button" class="cf-btn cf-btn-outline" data-close="wdModal">取消</button>
+            <button type="button" class="cf-btn cf-btn-danger" id="wdSubmit">送出申請</button>
+        </div>
+    </div>
+</div>
+
+<div id="toast" class="cf-toast"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/campusflow.js"></script>
+<script>
+(function() {
+    var toastEl = document.getElementById('toast');
+    var pendingId = null;
+
+    function toast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        setTimeout(function() { toastEl.classList.remove('show'); }, 2500);
+    }
+
+    document.querySelectorAll('[data-enrollment]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            pendingId = btn.dataset.enrollment;
+            document.getElementById('wdCourseName').textContent = "課程：" + btn.dataset.course;
+            document.getElementById('wdReason').value = "";
+            document.getElementById('wdModal').classList.add('show');
+        });
+    });
+
+    document.querySelectorAll('[data-close]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            document.getElementById(btn.dataset.close).classList.remove('show');
+        });
+    });
+
+    document.getElementById('wdSubmit').addEventListener('click', function() {
+        if (!pendingId) return;
+        cfFetchJSON('/student/api/withdrawal/request/', {
+            method: 'POST',
+            body: {
+                enrollment_id: parseInt(pendingId, 10),
+                reason: document.getElementById('wdReason').value,
+            }
+        })
+        .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }); })
+        .then(function(res) {
+            document.getElementById('wdModal').classList.remove('show');
+            if (res.ok) {
+                toast(res.d.message || '已送出申請');
+                setTimeout(function() { window.location.reload(); }, 800);
+            } else {
+                toast(res.d['錯誤訊息'] || '送出失敗');
+            }
+        });
+    });
+})();
+</script>
+{% endblock %}

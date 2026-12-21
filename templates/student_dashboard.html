@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+
+{% block title %}首頁｜CampusFlow{% endblock %}
+
+{% block content %}
+<h1 class="cf-page-title">你好，{{ profile.real_name }}</h1>
+
+<div class="cf-grid-12">
+    <div class="cf-col-7">
+        <div class="cf-card">
+            <div class="cf-card-title">
+                <span>我的課表（本學期已選）</span>
+                <a href="/student/courses/" class="cf-btn cf-btn-outline cf-btn-sm">前往選課</a>
+            </div>
+            <div class="cf-stats" style="margin-bottom:14px;">
+                <div class="cf-stat">
+                    <div class="label">總學分</div>
+                    <div class="value">{{ total_credits|floatformat:"g" }}</div>
+                </div>
+                <div class="cf-stat">
+                    <div class="label">選課門數</div>
+                    <div class="value">{{ course_count }}</div>
+                </div>
+            </div>
+            <div class="cf-timetable">
+                <table class="cf-tt-table">
+                    <thead>
+                        <tr>
+                            <th style="width:52px;">節次</th>
+                            <th>星期一</th>
+                            <th>星期二</th>
+                            <th>星期三</th>
+                            <th>星期四</th>
+                            <th>星期五</th>
+                        </tr>
+                    </thead>
+                    <tbody id="gridBody"></tbody>
+                </table>
+            </div>
+            <p style="margin-top:10px; font-size:0.8rem; color:var(--cf-text-muted);">僅顯示開課成功課程</p>
+        </div>
+    </div>
+
+    <div class="cf-col-5">
+        <div class="cf-card">
+            <div class="cf-card-title">系上公告</div>
+            {% if announcements %}
+            {% for a in announcements %}
+            <div style="padding:10px 0; border-bottom:1px solid var(--cf-border);">
+                <div style="font-weight:600; font-size:0.92rem;">
+                    {{ a.title }}
+                    <span class="cf-tag {% if a.audience == 'all' %}cf-tag-info{% else %}cf-tag-required{% endif %}" style="margin-left:6px;">{% if a.audience == 'all' %}全體{% else %}全系{% endif %}</span>
+                </div>
+                <div style="font-size:0.82rem; color:var(--cf-text-muted); margin-top:2px;">{{ a.content|truncatechars:60 }}</div>
+                <div style="font-size:0.75rem; color:var(--cf-text-muted); margin-top:2px;" class="num">{{ a.created_at|date:"Y-m-d" }}</div>
+            </div>
+            {% endfor %}
+            {% else %}
+            <p style="color:var(--cf-text-muted); font-size:0.88rem;">目前沒有公告。</p>
+            {% endif %}
+        </div>
+
+        <div class="cf-card">
+            <div class="cf-card-title">網路選課系統狀態</div>
+            {% if cf_enrollment_open %}
+            <p style="font-size:0.9rem; margin-bottom:12px;">
+                <span class="cf-lamp open"><span class="dot"></span>選課開放中</span>
+            </p>
+            {% else %}
+            <p style="font-size:0.9rem; margin-bottom:12px;">
+                <span class="cf-lamp closed"><span class="dot"></span>非選課期間，已鎖定</span>
+            </p>
+            {% endif %}
+            <a href="/student/courses/" class="cf-btn cf-btn-primary" style="width:100%;">前往選課系統</a>
+        </div>
+
+        <div class="cf-card">
+            <div class="cf-card-title">快速導覽</div>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+                <a href="/student/courses/" class="cf-btn cf-btn-outline">選課系統</a>
+                <a href="/student/withdrawal/" class="cf-btn cf-btn-outline">停修管理</a>
+                <a href="/student/community/" class="cf-btn cf-btn-outline">匿名社群</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/campusflow.js"></script>
+<script>
+(function() {
+    var weekly = {{ weekly_json|safe }};
+    var tbody = document.getElementById('gridBody');
+    var html = "";
+    for (var p = 1; p <= 9; p++) {
+        html += "<tr><th class='period-col num'>" + p + "</th>";
+        for (var d = 1; d <= 5; d++) {
+            var cell = weekly[d + "-" + p];
+            html += "<td>";
+            if (cell) {
+                var meta = [cell.teacher, cell.location].filter(Boolean).join("　");
+                var cls = cell.course_type === "required" ? "cf-block-required" : "cf-block-elective";
+                html += "<div class='cf-course-block " + cls + "'><span class='cname'>" + cfEscape(cell.course_name) + "</span>" +
+                        (meta ? "<span class='cmeta'>" + cfEscape(meta) + "</span>" : "") + "</div>";
+            }
+            html += "</td>";
+        }
+        html += "</tr>";
+    }
+    tbody.innerHTML = html;
+})();
+</script>
+{% endblock %}

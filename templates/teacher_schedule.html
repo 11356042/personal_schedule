@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+
+{% block title %}教師課表｜CampusFlow{% endblock %}
+
+{% block content %}
+<h1 class="cf-page-title">教師課表</h1>
+<p class="cf-page-sub">依學年、學期、系所與授課教師查詢授課與 Office Hour 週課表（僅顯示開課成功課程）。</p>
+
+<div class="cf-filter-bar">
+    <div class="cf-field">
+        <label for="fYear">學年</label>
+        <select id="fYear" class="cf-select"></select>
+    </div>
+    <div class="cf-field">
+        <label for="fTerm">學期</label>
+        <select id="fTerm" class="cf-select">
+            <option value="1">第 1 學期</option>
+            <option value="2">第 2 學期</option>
+        </select>
+    </div>
+    <div class="cf-field">
+        <label for="fDept">系所</label>
+        <select id="fDept" class="cf-select"></select>
+    </div>
+    <div class="cf-field">
+        <label for="fTeacher">授課教師</label>
+        <select id="fTeacher" class="cf-select"></select>
+    </div>
+</div>
+
+<div class="cf-card" id="teacherInfoCard" style="display:none;">
+    <div class="cf-card-title" id="teacherName">-</div>
+    <div style="display:flex; gap:24px; flex-wrap:wrap; font-size:0.9rem;">
+        <span><strong>研究室：</strong><span id="tOffice" class="num">-</span></span>
+        <span><strong>分機：</strong><span id="tPhone" class="num">-</span></span>
+        <span><strong>Office Hour：</strong><span id="tHours">-</span></span>
+    </div>
+</div>
+
+<div class="cf-card">
+    <div class="cf-card-title">
+        <span id="gridCaption">課表載入中...</span>
+        <span class="cf-tag cf-tag-info num" id="gridCount"></span>
+    </div>
+    <div class="cf-timetable">
+        <table class="cf-tt-table">
+            <thead>
+                <tr>
+                    <th style="width:52px;">節次</th>
+                    <th>星期一</th>
+                    <th>星期二</th>
+                    <th>星期三</th>
+                    <th>星期四</th>
+                    <th>星期五</th>
+                </tr>
+            </thead>
+            <tbody id="gridBody"></tbody>
+        </table>
+    </div>
+    <p style="margin-top:10px; font-size:0.8rem; color:var(--cf-text-muted);">
+        <span class="cf-tag cf-tag-required">必修</span>
+        <span class="cf-tag cf-tag-elective">選修</span>
+        <span class="cf-tag cf-tag-success">Office Hour</span>
+    </p>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/campusflow.js"></script>
+<script>
+(function() {
+    var state = { semesters: [], departments: [], teachers: [] };
+    var fYear = document.getElementById('fYear');
+    var fTerm = document.getElementById('fTerm');
+    var fDept = document.getElementById('fDept');
+    var fTeacher = document.getElementById('fTeacher');
+
+    document.getElementById('gridBody').innerHTML = cfBuildGridBody(8);
+
+    fetch('/api/schedule/teacher-options/')
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            state = data;
+
+            var years = [];
+            data.semesters.forEach(function(s) {
+                var m = s.label.match(/^([\d-]+)\s*學年/);
+                var y = m ? m[1] : s.label;
+                if (years.indexOf(y) === -1) years.push(y);
+            });
+            fYear.innerHTML = years.map(function(y) {
+                return "<option value='" + y + "'>" + y + " 學年</option>";
+            }).join("");
+
+            fDept.innerHTML = "<option value=''>全部系所</option>" +
+                data.departments.map(function(d) {
+                    return "<option value='" + d.id + "'>" + cfEscape(d.name) + "</option>";
+                }).join("");
+
+            fillTeachers();
+        });
+
+    function fillTeachers() {
+        var deptId = fDept.value;
+        var list = state.teachers.filter(function(t) {
+            return !deptId || String(t.department_id) === deptId;
+        });
+        fTeacher.innerHTML = list.length === 0
+            ? "<option value=''>（無符合教師）</option>"
+            : list.map(function(t) {
+                return "<option value='" + t.id + "'>" + cfEscape(t.name) + "</option>";
+            }).join("");
+        loadSchedule();
+    }
+
+    function currentSemesterId() {
+        var year = fYear.value;
+        var term = fTerm.value;
+        var match = state.semesters.filter(function(s) {
+            return s.label.indexOf(year) === 0 && s.label.indexOf("第 " + term + " 學期") > -1;
+        })[0];
+        if (match) return match.id;
+        var cur = state.semesters.filter(function(s) { return s.is_current; })[0];
+        return cur ? cur.id : "";
+    }
+
+    function loadSchedule() {
+        var teacherId = fTeacher.value;
+        if (!teacherId) {
+            document.getElementById('gridCaption').textContent = "請選擇教師";
+            return;
+        }
+        var params = new URLSearchParams({
+            semester_id: currentSemesterId(),
+            teacher_id: teacherId,
+        });
+        fetch('/api/schedule/teacher/?' + params.toString())
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                cfRenderCells(data.cells);
+                document.getElementById('gridCaption').textContent =
+                    [data.semester, data.teacher_name].filter(Boolean).join("　") + " 的課表";
+                document.getElementById('gridCount').textContent = data.total_courses + " 門課";
+
+                var info = document.getElementById('teacherInfoCard');
+                if (data.office_location || data.office_phone || data.office_hours) {
+                    info.style.display = "block";
+                    document.getElementById('teacherName').textContent = data.teacher_name || "-";
+                    document.getElementById('tOffice').textContent = data.office_location || "-";
+                    document.getElementById('tPhone').textContent = data.office_phone || "-";
+                    document.getElementById('tHours').textContent = data.office_hours || "-";
+                } else {
+                    info.style.display = "none";
+                }
+            });
+    }
+
+    [fYear, fTerm, fTeacher].forEach(function(el) {
+        el.addEventListener('change', loadSchedule);
+    });
+    fDept.addEventListener('change', function() {
+        fTeacher.value = "";
+        fillTeachers();
+    });
+})();
+</script>
+{% endblock %}

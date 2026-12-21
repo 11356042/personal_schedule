@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+
+{% block title %}我的授課｜CampusFlow{% endblock %}
+
+{% block content %}
+<h1 class="cf-page-title">我的授課</h1>
+<p class="cf-page-sub">檢視修課人數、填寫教學大綱（學生端即時同步）、管理修課名單與成績。</p>
+
+<div class="cf-card">
+    <table class="cf-table">
+        <thead>
+            <tr>
+                <th>科目名稱</th>
+                <th>學分</th>
+                <th>上課節次</th>
+                <th>上課地點</th>
+                <th>修課人數</th>
+                <th>開課狀態</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for c in course_list %}
+            <tr>
+                <td>{{ c.name }}</td>
+                <td class="num">{{ c.credits|floatformat:"g" }}</td>
+                <td style="font-size:0.82rem;">{{ c.schedule_str|default:"-" }}</td>
+                <td>{{ c.location|default:"-" }}</td>
+                <td class="num">{{ c.enrolled_count }} / {{ c.capacity }}</td>
+                <td>
+                    {% if c.is_open_success %}
+                    <span class="cf-tag cf-tag-success">開課成功</span>
+                    {% else %}
+                    <span class="cf-tag cf-tag-warn">未達門檻（{{ c.enrolled_count }} / {{ c.min_open }}）</span>
+                    {% endif %}
+                </td>
+                <td style="text-align:right; white-space:nowrap;">
+                    <a href="/teacher/courses/{{ c.id }}/roster/" class="cf-btn cf-btn-outline cf-btn-sm">修課名單</a>
+                    <button type="button" class="cf-btn cf-btn-primary cf-btn-sm"
+                            data-syllabus="{{ c.id }}" data-course="{{ c.name }}">教學大綱</button>
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="7" style="color:var(--cf-text-muted);">尚無授課課程。</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="cf-modal-overlay" id="syllabusModal">
+    <div class="cf-modal">
+        <h3>教學大綱：<span id="syllabusCourseName"></span></h3>
+        <textarea id="syllabusText" rows="12" class="cf-input" style="width:100%; box-sizing:border-box; resize:vertical;"></textarea>
+        <p style="font-size:0.78rem; color:var(--cf-text-muted); margin-top:6px;">上限 5000 字；儲存後學生即可於選課系統檢視。</p>
+        <div class="foot">
+            <button type="button" class="cf-btn cf-btn-outline" data-close="syllabusModal">關閉</button>
+            <button type="button" class="cf-btn cf-btn-primary" id="syllabusSave">儲存大綱</button>
+        </div>
+    </div>
+</div>
+
+<div id="toast" class="cf-toast"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/campusflow.js"></script>
+<script>
+(function() {
+    var syllabi = {};
+    {% for c in course_list %}
+    syllabi[{{ c.id }}] = {{ c.syllabus|default:""|escapejs|safe }};
+    {% endfor %}
+    var currentId = null;
+    var toastEl = document.getElementById('toast');
+
+    function toast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        setTimeout(function() { toastEl.classList.remove('show'); }, 2500);
+    }
+
+    document.querySelectorAll('[data-syllabus]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            currentId = parseInt(btn.dataset.syllabus, 10);
+            document.getElementById('syllabusCourseName').textContent = btn.dataset.course;
+            document.getElementById('syllabusText').value = syllabi[currentId] || "";
+            document.getElementById('syllabusModal').classList.add('show');
+        });
+    });
+
+    document.querySelectorAll('[data-close]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            document.getElementById(btn.dataset.close).classList.remove('show');
+        });
+    });
+
+    document.getElementById('syllabusSave').addEventListener('click', function() {
+        if (currentId === null) return;
+        cfFetchJSON('/api/teacher/syllabus/', {
+            method: 'POST',
+            body: { course_id: currentId, syllabus: document.getElementById('syllabusText').value }
+        })
+        .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }); })
+        .then(function(res) {
+            if (res.ok) {
+                toast(res.d.message || '已儲存');
+                document.getElementById('syllabusModal').classList.remove('show');
+            } else {
+                toast(res.d['錯誤訊息'] || '儲存失敗');
+            }
+        });
+    });
+})();
+</script>
+{% endblock %}
