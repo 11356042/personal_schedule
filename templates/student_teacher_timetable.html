@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}教師課表查詢{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'timetable.css' %}">
+{% endblock %}
+
+{% block content %}
+<h2>教師課表查詢</h2>
+<p class="page-hint">僅顯示開課成功的課程；格子內含課程名稱、上課地點。</p>
+
+<div class="query-bar">
+    <form method="get" action="/student/teacher-timetable/" class="query-form">
+        <div class="form-group">
+            <label for="teacher">授課老師</label>
+            <select name="teacher" id="teacher">
+                <option value="">— 請選擇老師 —</option>
+                {% for username, name in teachers %}
+                <option value="{{ username }}" {% if username == selected %}selected{% endif %}>{{ name }}（{{ username }}）</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="btn-search">🔍 查詢課表</button>
+    </form>
+</div>
+
+{% if selected %}
+<h3>{{ selected_name }} 老師的週課表</h3>
+<div id="weekGrid"></div>
+{% else %}
+<div class="empty-state">請選擇一位老師查詢其週課表</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if selected %}
+<script>
+window.WEEKLY = {{ weekly_json|safe }};
+renderWeekGrid('weekGrid', window.WEEKLY, {showTeacher: false});
+</script>
+{% endif %}
+{% endblock %}

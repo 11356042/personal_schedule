@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}選課大廳{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'timetable.css' %}">
+{% endblock %}
+
+{% block content %}
+<h2>選課大廳</h2>
+
+<div class="hall-layout">
+    <aside class="hall-left">
+        <div class="hall-panel">
+            <h3>學生基本資料</h3>
+            <table class="info-table">
+                <tr><th>班級</th><td>{{ profile.class_name|default:"-" }}</td></tr>
+                <tr><th>學號</th><td>{{ profile.student_id|default:"-" }}</td></tr>
+                <tr><th>姓名</th><td>{{ profile.real_name }}</td></tr>
+            </table>
+        </div>
+
+        <div class="hall-panel">
+            <h3>選課基本資料</h3>
+            <table class="info-table">
+                <tr><th>學分下限</th><td>{{ credit_min|floatformat:"-1" }} 學分</td></tr>
+                <tr><th>學分上限</th><td>{{ credit_max|floatformat:"-1" }} 學分</td></tr>
+                <tr><th>目前已選學分</th><td><strong id="totalCredits">{{ total_credits|floatformat:"-1" }}</strong> 學分</td></tr>
+                <tr><th>尚可加選學分</th><td><strong id="remainCredits">-</strong> 學分</td></tr>
+            </table>
+        </div>
+
+        <div class="hall-panel">
+            <h3>我的週課表</h3>
+            <div class="legend">
+                <span class="legend-item"><span class="legend-chip chip-required"></span>配課／必修</span>
+                <span class="legend-item"><span class="legend-chip chip-elective"></span>加選科目</span>
+            </div>
+            <div id="miniWeekGrid"></div>
+        </div>
+    </aside>
+
+    <section class="hall-right">
+        <div class="hall-panel notice-panel">
+            <h3>選課說明事項</h3>
+            <ul class="notice-list">
+                {% for a in announcements %}
+                <li>{{ a }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+
+        <div class="query-bar">
+            <div class="form-group">
+                <label for="typeFilter">必選修</label>
+                <select id="typeFilter">
+                    <option value="">全部</option>
+                    <option value="required">必修</option>
+                    <option value="elective">選修</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="groupFilter">組別</label>
+                <select id="groupFilter">
+                    <option value="">全部</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="searchInput">關鍵字</label>
+                <input type="text" id="searchInput" placeholder="課名／老師...">
+            </div>
+            <button type="button" class="btn-search" id="btnAll" onclick="setListMode('all')">查課程</button>
+            <button type="button" class="btn-search btn-outline" id="btnEnrolled" onclick="setListMode('enrolled')">已選課清單</button>
+        </div>
+
+        <p id="courseCount" class="course-count"></p>
+        <table class="hall-table">
+            <thead>
+                <tr>
+                    <th>操作</th>
+                    <th>必選修</th>
+                    <th>組別</th>
+                    <th>科目名稱</th>
+                    <th>學分</th>
+                    <th>上課節次與地點</th>
+                    <th>授課老師</th>
+                    <th>已選／上限</th>
+                    <th>備註</th>
+                </tr>
+            </thead>
+            <tbody id="courseTable"></tbody>
+        </table>
+    </section>
+</div>
+
+<div id="syllabusModal" class="modal-overlay">
+    <div class="modal-box">
+        <h3 id="syllabusTitle">課程大綱</h3>
+        <p class="syllabus-meta" id="syllabusMeta"></p>
+        <div class="syllabus-body" id="syllabusBody"></div>
+        <button type="button" class="btn-primary" onclick="closeSyllabus()">關閉</button>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+window.HALL_WEEKLY = {{ weekly_json|safe }};
+window.CREDIT_MAX = {{ credit_max }};
+window.CREDIT_TOTAL = {{ total_credits }};
+window.LIST_MODE = 'all';
+</script>
+<script src="{% static 'student_courses.js' %}"></script>
+{% endblock %}

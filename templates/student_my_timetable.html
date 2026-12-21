@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}我的課表{% endblock %}
+{% block content %}
+<h2>我的課表</h2>
+<p class="page-hint">僅顯示已開課成功的修課課程；格子內含課程名稱、授課老師與上課地點。</p>
+<p>已修總學分：<strong>{{ total_credits|floatformat:"-1" }}</strong> 學分</p>
+<div class="legend">
+    <span class="legend-item"><span class="legend-chip chip-required"></span>配課／必修</span>
+    <span class="legend-item"><span class="legend-chip chip-elective"></span>加選科目</span>
+</div>
+<div id="weekGrid"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+window.WEEKLY = {{ weekly_json|safe }};
+renderWeekGrid('weekGrid', window.WEEKLY, {});
+</script>
+{% endblock %}

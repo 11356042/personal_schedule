@@ -1,0 +1,618 @@
+@charset "UTF-8";
+
+/* ============ CampusFlow Design Tokens ============ */
+:root {
+    --cf-primary: #0037B0;
+    --cf-primary-hover: #1D4ED8;
+    --cf-highlight: #DCE1FF;
+    --cf-accent: #006399;
+    --cf-bg: #F7F9FB;
+    --cf-card: #FFFFFF;
+    --cf-border: #C4C5D7;
+    --cf-success: #15803D;
+    --cf-success-bg: #DCFCE7;
+    --cf-warn: #B45309;
+    --cf-warn-bg: #FEF3C7;
+    --cf-error: #BA1A1A;
+    --cf-error-bg: #FFDAD6;
+    --cf-text: #1A1D27;
+    --cf-text-muted: #5B6070;
+    --cf-radius-sm: 4px;
+    --cf-radius: 8px;
+    --cf-shadow: 0 1px 3px rgba(26, 29, 39, 0.08);
+    --font-display: "Space Grotesk", "Noto Sans TC", sans-serif;
+    --font-body: "Instrument Sans", "Noto Sans TC", sans-serif;
+    --font-mono: "Space Mono", "Noto Sans TC", monospace;
+}
+
+/* ============ Base ============ */
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+    font-family: var(--font-body);
+    background: var(--cf-bg);
+    color: var(--cf-text);
+    font-size: 15px;
+    line-height: 1.6;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+h1, h2, h3, h4 { font-family: var(--font-display); margin: 0; }
+a { color: var(--cf-primary); text-decoration: none; }
+a:hover { color: var(--cf-primary-hover); }
+
+/* 數字欄位（學分/節次/名額/學號/課號）統一等寬字體 */
+.num, .cf-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+/* ============ 頂部導覽列 ============ */
+.cf-topnav {
+    position: sticky;
+    top: 0;
+    z-index: 300;
+    background: var(--cf-card);
+    border-bottom: 1px solid var(--cf-border);
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    padding: 0 24px;
+    height: 64px;
+}
+.cf-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+.cf-brand img { height: 36px; width: auto; }
+.cf-brand-name {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 1.15rem;
+    color: var(--cf-primary);
+    letter-spacing: 0.02em;
+}
+.cf-brand-sub {
+    font-size: 0.72rem;
+    color: var(--cf-text-muted);
+    display: block;
+    line-height: 1.2;
+}
+.cf-nav {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 1;
+    overflow-x: auto;
+}
+.cf-nav a {
+    color: var(--cf-text);
+    font-size: 0.92rem;
+    font-weight: 500;
+    padding: 8px 14px;
+    border-radius: var(--cf-radius-sm);
+    white-space: nowrap;
+}
+.cf-nav a:hover { background: var(--cf-highlight); color: var(--cf-primary); }
+.cf-nav a.active {
+    background: var(--cf-primary);
+    color: #fff;
+}
+.cf-nav-right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-shrink: 0;
+    margin-left: auto;
+}
+
+/* 選課狀態燈號 */
+.cf-lamp {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    border: 1px solid transparent;
+}
+.cf-lamp .dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+}
+.cf-lamp.open {
+    background: var(--cf-success-bg);
+    color: var(--cf-success);
+    border-color: var(--cf-success);
+}
+.cf-lamp.open .dot { background: var(--cf-success); }
+.cf-lamp.closed {
+    background: var(--cf-error-bg);
+    color: var(--cf-error);
+    border-color: var(--cf-error);
+}
+.cf-lamp.closed .dot { background: var(--cf-error); }
+
+/* 登入者身分摘要 */
+.cf-identity {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 4px 4px 4px;
+    border-radius: var(--cf-radius);
+    cursor: pointer;
+    position: relative;
+}
+.cf-identity:hover { background: var(--cf-bg); }
+.cf-identity .avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1px solid var(--cf-border);
+}
+.cf-identity .who { line-height: 1.25; }
+.cf-identity .who .name { font-weight: 600; font-size: 0.9rem; }
+.cf-identity .who .role {
+    font-size: 0.72rem;
+    color: var(--cf-text-muted);
+}
+.cf-identity-menu {
+    position: absolute;
+    top: 52px;
+    right: 0;
+    width: 210px;
+    background: var(--cf-card);
+    border: 1px solid var(--cf-border);
+    border-radius: var(--cf-radius);
+    box-shadow: 0 8px 24px rgba(26, 29, 39, 0.12);
+    padding: 14px;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.15s;
+    z-index: 400;
+}
+.cf-identity:hover .cf-identity-menu { opacity: 1; visibility: visible; }
+.cf-identity-menu p { margin: 4px 0; font-size: 0.85rem; }
+.cf-identity-menu .logout {
+    margin-top: 10px;
+    width: 100%;
+    padding: 7px;
+    background: var(--cf-error);
+    color: #fff;
+    border: none;
+    border-radius: var(--cf-radius-sm);
+    cursor: pointer;
+    font-size: 0.88rem;
+}
+
+/* ============ 版面容器 ============ */
+.cf-page {
+    flex: 1;
+    width: 100%;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 24px;
+}
+.cf-page-title {
+    font-size: 1.35rem;
+    font-weight: 700;
+    margin-bottom: 4px;
+}
+.cf-page-sub {
+    color: var(--cf-text-muted);
+    font-size: 0.9rem;
+    margin-bottom: 20px;
+}
+.cf-grid-12 {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 20px;
+}
+.cf-col-5 { grid-column: span 5; }
+.cf-col-7 { grid-column: span 7; }
+.cf-col-12 { grid-column: span 12; }
+@media (max-width: 960px) {
+    .cf-col-5, .cf-col-7 { grid-column: span 12; }
+}
+
+/* ============ 卡片 ============ */
+.cf-card {
+    background: var(--cf-card);
+    border: 1px solid var(--cf-border);
+    border-radius: var(--cf-radius);
+    box-shadow: var(--cf-shadow);
+    padding: 20px;
+}
+.cf-card + .cf-card { margin-top: 20px; }
+.cf-card-title {
+    font-size: 1.02rem;
+    font-weight: 700;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.cf-card-title .actions { display: flex; gap: 8px; }
+
+/* 統計卡 */
+.cf-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+}
+.cf-stat {
+    background: var(--cf-card);
+    border: 1px solid var(--cf-border);
+    border-radius: var(--cf-radius);
+    padding: 14px 16px;
+}
+.cf-stat .label { font-size: 0.78rem; color: var(--cf-text-muted); }
+.cf-stat .value {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--cf-primary);
+    line-height: 1.3;
+}
+.cf-stat .value.cf-text-warning { color: var(--cf-warn); }
+.cf-stat .hint { font-size: 0.75rem; color: var(--cf-text-muted); margin-top: 2px; }
+
+/* ============ 按鈕 ============ */
+.cf-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 16px;
+    border-radius: var(--cf-radius-sm);
+    border: 1px solid transparent;
+    font-size: 0.9rem;
+    font-weight: 600;
+    font-family: var(--font-body);
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+}
+.cf-btn-primary { background: var(--cf-primary); color: #fff; }
+.cf-btn-primary:hover { background: var(--cf-primary-hover); color: #fff; }
+.cf-btn-primary:disabled {
+    background: var(--cf-border);
+    cursor: not-allowed;
+}
+.cf-btn-outline {
+    background: transparent;
+    color: var(--cf-primary);
+    border-color: var(--cf-border);
+}
+.cf-btn-outline:hover { border-color: var(--cf-primary); background: var(--cf-highlight); }
+.cf-btn-danger { background: var(--cf-error); color: #fff; }
+.cf-btn-danger:hover { background: #9c1515; }
+.cf-btn-success { background: var(--cf-success); color: #fff; }
+.cf-btn-success:hover { background: #116230; }
+.cf-btn-sm { padding: 4px 10px; font-size: 0.8rem; }
+
+/* ============ 表單 ============ */
+.cf-input, .cf-select {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid var(--cf-border);
+    border-radius: var(--cf-radius-sm);
+    font-size: 0.9rem;
+    font-family: var(--font-body);
+    background: var(--cf-card);
+    color: var(--cf-text);
+}
+.cf-input:focus, .cf-select:focus {
+    outline: none;
+    border-color: var(--cf-primary);
+    box-shadow: 0 0 0 3px var(--cf-highlight);
+}
+.cf-input:read-only, .cf-input:disabled {
+    background: var(--cf-bg);
+    color: var(--cf-text-muted);
+}
+.cf-field label {
+    display: block;
+    font-size: 0.82rem;
+    font-weight: 600;
+    margin-bottom: 4px;
+    color: var(--cf-text-muted);
+}
+.cf-field { margin-bottom: 14px; }
+
+/* ============ 標籤 / 徽章 ============ */
+.cf-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    border: 1px solid transparent;
+}
+.cf-tag-required { background: var(--cf-highlight); color: var(--cf-primary); }
+.cf-tag-elective { background: #EDEEF2; color: var(--cf-text-muted); }
+.cf-tag-success { background: var(--cf-success-bg); color: var(--cf-success); }
+.cf-tag-warn { background: var(--cf-warn-bg); color: var(--cf-warn); }
+.cf-tag-error { background: var(--cf-error-bg); color: var(--cf-error); }
+.cf-tag-info { background: var(--cf-highlight); color: var(--cf-accent); }
+.cf-tag-neutral { background: #EDEEF2; color: var(--cf-text-muted); }
+
+/* ============ 橫幅警示 ============ */
+.cf-banner {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    border-radius: var(--cf-radius);
+    font-size: 0.9rem;
+    font-weight: 500;
+    border: 1px solid;
+    margin-bottom: 20px;
+}
+.cf-banner-error {
+    background: var(--cf-error-bg);
+    color: var(--cf-error);
+    border-color: var(--cf-error);
+}
+.cf-banner-warn {
+    background: var(--cf-warn-bg);
+    color: var(--cf-warn);
+    border-color: var(--cf-warn);
+}
+.cf-banner-success {
+    background: var(--cf-success-bg);
+    color: var(--cf-success);
+    border-color: var(--cf-success);
+}
+
+/* ============ 課表格（完整分隔線＋外框） ============ */
+.cf-timetable {
+    border: 1.5px solid var(--cf-border);
+    border-radius: var(--cf-radius-sm);
+    overflow: hidden;
+    background: var(--cf-card);
+}
+.cf-tt-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+}
+.cf-tt-table th, .cf-tt-table td {
+    border: 1px solid var(--cf-border);
+    padding: 4px;
+    vertical-align: top;
+    height: 52px;
+    background: var(--cf-card);
+}
+.cf-tt-table thead th {
+    background: var(--cf-bg);
+    font-family: var(--font-display);
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-align: center;
+    height: 36px;
+    color: var(--cf-text);
+}
+.cf-tt-table .period-col {
+    width: 52px;
+    background: var(--cf-bg);
+    text-align: center;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--cf-text-muted);
+}
+.cf-course-block {
+    border-radius: var(--cf-radius-sm);
+    padding: 4px 6px;
+    font-size: 0.78rem;
+    line-height: 1.35;
+    height: 100%;
+    overflow: hidden;
+    border-left: 3px solid;
+}
+.cf-course-block .cname { font-weight: 700; display: block; }
+.cf-course-block .cmeta {
+    color: var(--cf-text-muted);
+    font-size: 0.72rem;
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+/* 必修藍 / 選修中性 / Office Hour 綠 */
+.cf-block-required {
+    background: var(--cf-highlight);
+    border-left-color: var(--cf-primary);
+    color: var(--cf-primary);
+}
+.cf-block-elective {
+    background: #EDEEF2;
+    border-left-color: var(--cf-text-muted);
+    color: var(--cf-text);
+}
+.cf-block-office {
+    background: var(--cf-success-bg);
+    border-left-color: var(--cf-success);
+    color: var(--cf-success);
+}
+.cf-block-mine {
+    background: var(--cf-highlight);
+    border-left-color: var(--cf-primary);
+    color: var(--cf-primary);
+    cursor: pointer;
+}
+.cf-block-mine:hover { background: #c8d0ff; }
+
+/* 空堂可點（選課系統即時課表用） */
+.cf-slot-free {
+    cursor: pointer;
+    text-align: center;
+    color: var(--cf-border);
+    font-size: 1.1rem;
+    line-height: 44px;
+}
+.cf-slot-free:hover {
+    background: var(--cf-highlight);
+    color: var(--cf-primary);
+}
+/* hover 預覽高亮 */
+.cf-slot-preview { background: var(--cf-warn-bg) !important; }
+.cf-slot-conflict { background: var(--cf-error-bg) !important; }
+
+/* ============ 課程清單卡片（右下 5 欄） ============ */
+.cf-course-card {
+    background: var(--cf-card);
+    border: 1px solid var(--cf-border);
+    border-radius: var(--cf-radius);
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+.cf-course-card:hover {
+    border-color: var(--cf-primary);
+    box-shadow: 0 2px 8px rgba(0, 55, 176, 0.12);
+}
+.cf-course-card .head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+.cf-course-card .title {
+    font-weight: 700;
+    font-size: 0.98rem;
+    cursor: pointer;
+    color: var(--cf-text);
+}
+.cf-course-card .title:hover { color: var(--cf-primary); }
+.cf-course-card .meta {
+    font-size: 0.8rem;
+    color: var(--cf-text-muted);
+    margin-bottom: 8px;
+}
+.cf-course-card .meta .num { color: var(--cf-text); }
+.cf-course-card .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.cf-course-card .foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+/* ============ 頁籤 ============ */
+.cf-tabs {
+    display: flex;
+    gap: 4px;
+    border-bottom: 1px solid var(--cf-border);
+    margin-bottom: 16px;
+}
+.cf-tab {
+    padding: 8px 16px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--cf-text-muted);
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+    font-family: var(--font-body);
+}
+.cf-tab:hover { color: var(--cf-primary); }
+.cf-tab.active {
+    color: var(--cf-primary);
+    border-bottom-color: var(--cf-primary);
+}
+
+/* ============ 表格 ============ */
+.cf-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+}
+.cf-table th, .cf-table td {
+    border-bottom: 1px solid var(--cf-border);
+    padding: 10px 12px;
+    text-align: left;
+}
+.cf-table thead th {
+    font-family: var(--font-display);
+    font-size: 0.8rem;
+    color: var(--cf-text-muted);
+    background: var(--cf-bg);
+}
+.cf-table tbody tr:hover { background: var(--cf-bg); }
+
+/* ============ Modal ============ */
+.cf-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(26, 29, 39, 0.45);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 500;
+    padding: 20px;
+}
+.cf-modal-overlay.show { display: flex; }
+.cf-modal {
+    background: var(--cf-card);
+    border-radius: var(--cf-radius);
+    width: 100%;
+    max-width: 520px;
+    max-height: 80vh;
+    overflow-y: auto;
+    padding: 24px;
+    box-shadow: 0 16px 48px rgba(26, 29, 39, 0.25);
+}
+.cf-modal h3 { margin-bottom: 14px; }
+.cf-modal .foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 18px;
+}
+
+/* ============ 篩選列 ============ */
+.cf-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px;
+    background: var(--cf-card);
+    border: 1px solid var(--cf-border);
+    border-radius: var(--cf-radius);
+    padding: 14px 16px;
+    margin-bottom: 20px;
+}
+.cf-filter-bar .cf-field { margin-bottom: 0; min-width: 130px; flex: 1; }
+.cf-filter-bar label { margin-bottom: 4px; }
+
+/* ============ Toast ============ */
+.cf-toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--cf-text);
+    color: #fff;
+    padding: 10px 20px;
+    border-radius: var(--cf-radius);
+    font-size: 0.9rem;
+    z-index: 600;
+    opacity: 0;
+    transition: opacity 0.2s;
+    pointer-events: none;
+}
+.cf-toast.show { opacity: 1; }

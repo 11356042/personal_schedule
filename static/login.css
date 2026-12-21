@@ -96,7 +96,7 @@ body {
     letter-spacing: 1px;
 }
 
-/* 輸入框群組（含圖標與框體設定） */
+/* 輸入框群組（含圖示與框體設定） */
 .input-group {
     position: relative;
     margin-bottom: 22px;
@@ -115,7 +115,7 @@ body {
 .input-group input {
     width: 100%;
     height: 48px;
-    padding: 0 15px 0 45px; /* 左側留空間給圖標 */
+    padding: 0 15px 0 45px; /* 左側留空間給圖示 */
     border: 1px solid #d3dfee;
     border-radius: 12px;
     background-color: #ffffff;
@@ -159,7 +159,7 @@ body {
     margin-top: 18px;        /* 與上方登入按鈕留出乾淨的間距 */
     color: #4b587b;          /* 北商大質感深藍灰色字體 */
     font-size: 17.5px;      /* 適中字體大小 */
-    cursor: pointer;         /* 滑鼠移上去變手指圖標 */
+    cursor: pointer;         /* 滑鼠移上去變手指圖示 */
     user-select: none;       /* 防止點擊時出現藍色選取區 */
 }
 
