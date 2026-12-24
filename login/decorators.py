@@ -11,6 +11,10 @@ def role_required(*roles):
         @wraps(view_func)
         def _wrapped(request, *args, **kwargs):
             if not request.user.is_authenticated:
+                if request.path.startswith("/api/"):
+                    return JsonResponse(
+                        {"錯誤訊息": "請先登入"}, status=401
+                    )
                 return redirect("/login/")
             try:
                 profile = request.user.profile

@@ -165,7 +165,7 @@ class WithdrawalRequest(models.Model):
     )
     status = models.CharField("審核狀態", max_length=10, choices=STATUS_CHOICES, default="pending")
     requested_at = models.DateTimeField("申請時間", auto_now_add=True)
-    reason = models.CharField("停修原因", max_length=200, blank=True, default="")
+    reason = models.CharField("停修原因", max_length=500, blank=True, default="")
     reviewed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
         related_name="reviewed_withdrawals", verbose_name="審核者",

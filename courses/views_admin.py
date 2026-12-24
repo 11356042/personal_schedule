@@ -1,16 +1,17 @@
-import json
-
 from django.contrib.auth.models import User
+from django.db import transaction
 from django.db.models import Q, Count
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
 
+from config.api_utils import parse_json_body
+
 from login.decorators import role_required
 from login.models import UserProfile
 
 from .models import Course, CourseSchedule, Enrollment, Semester, WithdrawalRequest
-from .utils import teacher_name_of
+from .utils import enrollment_error, teacher_name_of
 
 
 def _validate_credits(credits):
@@ -25,12 +26,15 @@ def admin_panel(request):
 
     courses = Course.objects.annotate(
         num_enrolled=Count("enrollments", filter=Q(enrollments__status="enrolled"))
-    ).select_related("teacher").prefetch_related("schedules")
+    ).select_related(
+        "teacher", "teacher__profile"
+    ).prefetch_related("schedules")
 
     course_overview = []
     open_success_count = 0
     for c in courses:
-        if c.is_open_success:
+        is_open_success = c.is_open and c.num_enrolled >= c.min_open
+        if is_open_success:
             open_success_count += 1
         course_overview.append({
             "id": c.id,
@@ -40,7 +44,7 @@ def admin_panel(request):
             "enrolled_count": c.num_enrolled,
             "capacity": c.capacity,
             "min_open": c.min_open,
-            "is_open_success": c.is_open_success,
+            "is_open_success": is_open_success,
         })
 
     role_counts = {"student": 0, "teacher": 0, "admin": 0}
@@ -51,6 +55,7 @@ def admin_panel(request):
     return render(request, "admin_panel.html", {
         "semester": semester,
         "course_count": Course.objects.count(),
+        "elective_count": Course.objects.filter(course_type="elective").count(),
         "open_success_count": open_success_count,
         "not_open_count": Course.objects.count() - open_success_count,
         "student_count": role_counts["student"],
@@ -122,15 +127,16 @@ def admin_enrollments(request):
             "name": c.name,
             "teacher_name": teacher_name_of(c),
         })
-    return render(request, "admin_enrollments.html", {"course_list": course_list})
+    from login.models import SchoolClass
+    classes = SchoolClass.objects.select_related("department").order_by("name")
+    return render(request, "admin_enrollments.html", {
+        "course_list": course_list,
+        "classes": classes,
+    })
 
 
 def _parse_body(request):
-    try:
-        data = json.loads(request.body or b"{}")
-    except (json.JSONDecodeError, UnicodeDecodeError):
-        return None
-    return data if isinstance(data, dict) else None
+    return parse_json_body(request)
 
 
 def _validate_strong_password(password):
@@ -320,6 +326,7 @@ def api_user_create(request):
     role = data.get("role", "student")
     student_id = data.get("student_id", "").strip()
     school_class_id = data.get("school_class_id")
+    program_type = data.get("program_type", "")
 
     if not username:
         return JsonResponse({"錯誤訊息": "請輸入帳號"}, status=400)
@@ -327,6 +334,9 @@ def api_user_create(request):
         return JsonResponse({"錯誤訊息": "密碼至少 8 碼，需包含大寫、小寫英文字母及數字"}, status=400)
     if role not in ("student", "teacher", "admin"):
         return JsonResponse({"錯誤訊息": "無效的角色"}, status=400)
+    valid_programs = {value for value, _ in UserProfile.PROGRAM_CHOICES}
+    if program_type and program_type not in valid_programs:
+        return JsonResponse({"錯誤訊息": "無效的修業別"}, status=400)
     if User.objects.filter(username__iexact=username).exists():
         return JsonResponse({"錯誤訊息": "此帳號已被註冊"}, status=400)
 
@@ -342,6 +352,7 @@ def api_user_create(request):
     profile_kwargs = {"user": user, "role": role, "real_name": real_name}
     if role == "student":
         profile_kwargs["student_id"] = student_id
+        profile_kwargs["program_type"] = program_type
         from login.models import SchoolClass
         sc = SchoolClass.objects.filter(id=school_class_id).first()
         if sc:
@@ -387,7 +398,9 @@ def api_user_reset_password(request, user_id):
 
     password = data.get("password", "")
     if not _validate_strong_password(password):
-        return JsonResponse({"錯誤訊息": "密碼至少 8 碼，需包含大寫、小寫英文字母及數字"}, status=400)
+        return JsonResponse({
+            "錯誤訊息": "密碼需為 8–50 字元，並包含大寫、小寫英文字母及數字"
+        }, status=400)
 
     try:
         user = User.objects.get(id=user_id)
@@ -396,18 +409,33 @@ def api_user_reset_password(request, user_id):
 
     user.set_password(password)
     user.save()
+    return JsonResponse({"message": f"已重設帳號 {user.username} 的密碼"})
 
-    from django.contrib.sessions.models import Session
-    from django.contrib.sessions.backends.db import SessionStore
-    for session in Session.objects.all():
-        try:
-            session_data = session.get_decoded()
-            if session_data.get("_auth_user_id") == str(user.id):
-                session.delete()
-        except Exception:
-            continue
 
-    return JsonResponse({"message": "密碼重設成功"})
+@role_required("admin")
+def api_user_delete(request, user_id):
+    if request.method != "POST":
+        return JsonResponse({"錯誤訊息": "不支援的請求方法"}, status=405)
+
+    if int(user_id) == request.user.id:
+        return JsonResponse({"錯誤訊息": "不能刪除自己的帳號"}, status=400)
+
+    try:
+        user = User.objects.get(id=user_id)
+    except User.DoesNotExist:
+        return JsonResponse({"錯誤訊息": "使用者不存在"}, status=404)
+
+    if user.is_superuser:
+        return JsonResponse({"錯誤訊息": "不能刪除超級管理員"}, status=400)
+
+    profile = getattr(user, "profile", None)
+    if profile and profile.role == "admin":
+        if UserProfile.objects.filter(role="admin").count() <= 1:
+            return JsonResponse({"錯誤訊息": "不能刪除最後一個管理員"}, status=400)
+
+    username = user.username
+    user.delete()
+    return JsonResponse({"message": f"已刪除帳號 {username}"})
 
 
 @role_required("admin")
@@ -433,7 +461,6 @@ def api_enrollment_list(request):
             "class_name": profile.school_class.name if profile and profile.school_class else "",
             "course_name": e.course.name,
             "created_at": e.created_at.strftime("%Y-%m-%d %H:%M"),
-            "grade": e.grade,
             "note": e.note,
             "status": e.status,
         })
@@ -487,7 +514,7 @@ def api_withdrawal_review(request, request_id):
             "enrollment__course"
         ).get(id=request_id)
     except WithdrawalRequest.DoesNotExist:
-        return JsonResponse({"錯誤訊息": "停修申請不存在"}, status=404)
+        return JsonResponse({"錯誤訊息": "退選申請不存在"}, status=404)
 
     if wd.status != "pending":
         return JsonResponse({"錯誤訊息": "這筆申請已審核過"}, status=409)
@@ -496,10 +523,10 @@ def api_withdrawal_review(request, request_id):
         wd.enrollment.status = "withdrawn"
         wd.enrollment.save()
         wd.status = "approved"
-        message = f"已核准停修：{wd.enrollment.course.name}"
+        message = f"已核准退選：{wd.enrollment.course.name}"
     else:
         wd.status = "rejected"
-        message = f"已駁回停修申請：{wd.enrollment.course.name}"
+        message = f"已駁回退選申請：{wd.enrollment.course.name}"
 
     wd.reviewed_by = request.user
     wd.reviewed_at = timezone.now()
@@ -517,27 +544,66 @@ def api_force_add(request):
     if data is None:
         return JsonResponse({"錯誤訊息": "無效的請求內容"}, status=400)
 
-    username = data.get("username", "").strip()
+    username = (data.get("username") or "").strip()
+    class_id = data.get("class_id")
     course_id = data.get("course_id")
 
-    if not username or not course_id:
+    if not course_id or (not username and not class_id):
         return JsonResponse({"錯誤訊息": "缺少必要引數"}, status=400)
 
-    try:
-        student = User.objects.get(username=username)
-    except User.DoesNotExist:
-        return JsonResponse({"錯誤訊息": "學生不存在"}, status=404)
+    with transaction.atomic():
+        try:
+            course = Course.objects.select_for_update().get(id=course_id)
+        except Course.DoesNotExist:
+            return JsonResponse({"錯誤訊息": "課程不存在"}, status=404)
 
-    try:
-        course = Course.objects.get(id=course_id)
-    except Course.DoesNotExist:
-        return JsonResponse({"錯誤訊息": "課程不存在"}, status=404)
+        if class_id:
+            from login.models import SchoolClass
+            try:
+                school_class = SchoolClass.objects.get(id=class_id)
+            except (SchoolClass.DoesNotExist, ValueError, TypeError):
+                return JsonResponse({"錯誤訊息": "班級不存在"}, status=404)
+            students = User.objects.filter(
+                profile__role="student", profile__school_class=school_class
+            ).select_related("profile")
+            created = 0
+            skipped = 0
+            for student in students:
+                if enrollment_error(student, course):
+                    skipped += 1
+                    continue
+                Enrollment.objects.update_or_create(
+                    student=student,
+                    course=course,
+                    defaults={"status": "enrolled"},
+                )
+                created += 1
+            return JsonResponse({
+                "message": f"已為班級 {school_class.name} 強制加選：新增 {created} 筆，略過 {skipped} 筆未通過檢查的選課",
+                "created": created,
+                "skipped": skipped,
+            })
 
-    if Enrollment.objects.filter(student=student, course=course).exists():
-        return JsonResponse({"錯誤訊息": "該生已加選過這門課"}, status=400)
+        try:
+            student = User.objects.get(username=username)
+        except User.DoesNotExist:
+            return JsonResponse({"錯誤訊息": "學生不存在"}, status=404)
 
-    Enrollment.objects.create(student=student, course=course)
-    return JsonResponse({"message": f"已強制加選：{course.name}（已略過人數與衝堂檢查）"})
+        profile = getattr(student, "profile", None)
+        if not profile or profile.role != "student":
+            return JsonResponse({"錯誤訊息": "指派物件必須為學生"}, status=400)
+
+        error = enrollment_error(student, course)
+        if error:
+            message, status = error
+            return JsonResponse({"錯誤訊息": message}, status=status)
+
+        Enrollment.objects.update_or_create(
+            student=student,
+            course=course,
+            defaults={"status": "enrolled"},
+        )
+        return JsonResponse({"message": f"已強制加選：{course.name}"})
 
 
 @role_required("admin")

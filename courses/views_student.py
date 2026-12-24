@@ -6,10 +6,11 @@ from django.db.models import Q, Count
 from django.http import JsonResponse
 from django.shortcuts import render
 
+from config.api_utils import parse_json_body
 from login.decorators import role_required
 
 from .models import (
-    Announcement, CommunityPost, Course, CourseSchedule, Enrollment,
+    Announcement, Course, CourseSchedule, Enrollment,
     Semester, WithdrawalRequest,
 )
 from .utils import (
@@ -17,6 +18,7 @@ from .utils import (
     ENROLL_CREDIT_MIN,
     WITHDRAWAL_MIN_CREDITS,
     build_week_grid,
+    enrollment_error,
     format_schedule,
     teacher_name_of,
 )
@@ -41,6 +43,19 @@ def _profile_data(user):
     }
 
 
+def _open_success_course_ids():
+    courses = Course.objects.filter(is_open=True).annotate(
+        _enrolled_count=Count(
+            "enrollments", filter=Q(enrollments__status="enrolled")
+        )
+    )
+    return [
+        course.id
+        for course in courses
+        if course._enrolled_count >= course.min_open
+    ]
+
+
 @role_required("student")
 def student_dashboard(request):
     profile = _profile_data(request.user)
@@ -51,7 +66,7 @@ def student_dashboard(request):
     ).select_related("course").prefetch_related("course__schedules", "course__teacher")
     total_credits = sum(e.course.credits for e in active)
 
-    open_success_ids = [c.id for c in Course.objects.filter(is_open=True) if c.is_open_success]
+    open_success_ids = _open_success_course_ids()
     weekly = build_week_grid([e.course for e in active if e.course_id in open_success_ids])
 
     announcements = Announcement.objects.all()[:5]
@@ -79,11 +94,7 @@ def course_hall(request):
 
 @role_required("student")
 def my_timetable(request):
-    open_success_ids = [
-        c.id for c in Course.objects.filter(is_open=True).annotate(
-            _cnt=Count("enrollments")
-        ) if c.is_open_success
-    ]
+    open_success_ids = _open_success_course_ids()
     enrollments = Enrollment.objects.filter(
         student=request.user, course_id__in=open_success_ids
     ).select_related("course").prefetch_related("course__schedules", "course__teacher")
@@ -151,8 +162,12 @@ def teacher_timetable(request):
     if selected:
         courses = Course.objects.filter(
             teacher__username=selected, is_open=True
-        ).annotate(_cnt=Count("enrollments")).prefetch_related("schedules", "teacher")
-        grid = build_week_grid([c for c in courses if c.is_open_success])
+        ).annotate(
+            _cnt=Count("enrollments", filter=Q(enrollments__status="enrolled"))
+        ).prefetch_related("schedules", "teacher")
+        grid = build_week_grid([
+            c for c in courses if c._cnt >= c.min_open
+        ])
 
     return render(request, "student_teacher_timetable.html", {
         "teachers": [(t, teacher_map.get(t, t)) for t in teachers],
@@ -170,28 +185,15 @@ def teacher_name_of_by_user(user):
 
 
 @role_required("student")
-def community(request):
-    posts = CommunityPost.objects.select_related("course").all()[:100]
-    return render(request, "student_community.html", {
-        "posts": posts,
-        "courses": Course.objects.all().order_by("name"),
-    })
-
-
-@login_required
 def api_course_list(request):
-    try:
-        role = request.user.profile.role
-    except Exception:
-        return JsonResponse({"錯誤訊息": "您沒有權限存取此功能"}, status=403)
-    if role != "student":
-        return JsonResponse({"錯誤訊息": "您沒有權限存取此功能"}, status=403)
 
     q = request.GET.get("q", "").strip()
     status = request.GET.get("status", "all")
     course_type = request.GET.get("course_type", "")
 
-    courses = Course.objects.filter(is_open=True).select_related("teacher")
+    courses = Course.objects.filter(is_open=True).select_related(
+        "teacher", "teacher__profile"
+    ).prefetch_related("schedules")
 
     if q:
         courses = courses.filter(
@@ -224,10 +226,11 @@ def api_course_list(request):
     result = []
     for c in courses:
         full = c.num_enrolled >= c.capacity
+        is_open_success = c.num_enrolled >= c.min_open
         note = ""
         if full:
             note = "已額滿"
-        elif not c.is_open_success:
+        elif not is_open_success:
             note = "未達開課門檻"
 
         result.append({
@@ -241,7 +244,7 @@ def api_course_list(request):
             "capacity": c.capacity,
             "enrolled_count": c.num_enrolled,
             "full": full,
-            "is_open_success": c.is_open_success,
+            "is_open_success": is_open_success,
             "note": note,
             "schedules": [{"weekday": s.weekday, "period": s.period} for s in c.schedules.all()],
             "enrolled": c.id in enrolled_set,
@@ -264,12 +267,6 @@ def api_course_list(request):
 
 @login_required
 def api_course_syllabus(request, course_id):
-    try:
-        role = request.user.profile.role
-    except Exception:
-        return JsonResponse({"錯誤訊息": "您沒有權限存取此功能"}, status=403)
-    if role not in ("student", "teacher"):
-        return JsonResponse({"錯誤訊息": "您沒有權限存取此功能"}, status=403)
 
     try:
         course = Course.objects.get(id=course_id)
@@ -285,21 +282,13 @@ def api_course_syllabus(request, course_id):
     })
 
 
-@login_required
+@role_required("student")
 def api_enroll(request):
-    try:
-        role = request.user.profile.role
-    except Exception:
-        return JsonResponse({"錯誤訊息": "您沒有權限存取此功能"}, status=403)
-    if role != "student":
-        return JsonResponse({"錯誤訊息": "您沒有權限存取此功能"}, status=403)
-
     if request.method != "POST":
         return JsonResponse({"錯誤訊息": "不支援的請求方法"}, status=405)
 
-    try:
-        data = json.loads(request.body or b"{}")
-    except (json.JSONDecodeError, UnicodeDecodeError):
+    data = parse_json_body(request)
+    if data is None:
         return JsonResponse({"錯誤訊息": "無效的請求內容"}, status=400)
 
     course_id = data.get("course_id")
@@ -316,64 +305,27 @@ def api_enroll(request):
         except Course.DoesNotExist:
             return JsonResponse({"錯誤訊息": "課程不存在"}, status=404)
 
-        if not course.is_open:
-            return JsonResponse({"錯誤訊息": "此課程未開放選課"}, status=400)
+        error = enrollment_error(request.user, course)
+        if error:
+            message, status = error
+            return JsonResponse({"錯誤訊息": message}, status=status)
 
-        if Enrollment.objects.filter(
-            student=request.user, course=course, status="enrolled"
-        ).exists():
-            return JsonResponse({"錯誤訊息": "您已加選過這門課"}, status=409)
-
-        if course.enrolled_count >= course.capacity:
-            return JsonResponse({"錯誤訊息": "這門課已額滿，無法加選"}, status=409)
-
-        my_enrollments = Enrollment.objects.filter(
-            student=request.user, status="enrolled"
-        ).select_related("course")
-        my_total = sum(e.course.credits for e in my_enrollments)
-        if my_total + course.credits > ENROLL_CREDIT_MAX:
-            return JsonResponse({
-                "錯誤訊息": f"加選後總學分將超過上限 {ENROLL_CREDIT_MAX:g} 學分（目前 {my_total:g} ＋ 本課程 {course.credits:g}）"
-            }, status=400)
-
-        my_slots = set()
-        for e in my_enrollments:
-            for s in e.course.schedules.all():
-                my_slots.add((s.weekday, s.period))
-
-        for s in course.schedules.all():
-            if (s.weekday, s.period) in my_slots:
-                conflict = Enrollment.objects.filter(
-                    student=request.user,
-                    status="enrolled",
-                    course__schedules__weekday=s.weekday,
-                    course__schedules__period=s.period,
-                ).select_related("course").first()
-                conflict_name = conflict.course.name if conflict else "其他課程"
-                return JsonResponse({
-                    "錯誤訊息": f"時段衝堂：與「{conflict_name}」（{format_schedule([s])}）衝突"
-                }, status=409)
-
-        Enrollment.objects.create(student=request.user, course=course)
+        Enrollment.objects.update_or_create(
+            student=request.user,
+            course=course,
+            defaults={"status": "enrolled"},
+        )
 
     return JsonResponse({"message": f"加選成功：{course.name}"})
 
 
-@login_required
+@role_required("student")
 def api_drop(request):
-    try:
-        role = request.user.profile.role
-    except Exception:
-        return JsonResponse({"錯誤訊息": "您沒有權限存取此功能"}, status=403)
-    if role != "student":
-        return JsonResponse({"錯誤訊息": "您沒有權限存取此功能"}, status=403)
-
     if request.method != "POST":
         return JsonResponse({"錯誤訊息": "不支援的請求方法"}, status=405)
 
-    try:
-        data = json.loads(request.body or b"{}")
-    except (json.JSONDecodeError, UnicodeDecodeError):
+    data = parse_json_body(request)
+    if data is None:
         return JsonResponse({"錯誤訊息": "無效的請求內容"}, status=400)
 
     course_id = data.get("course_id")
@@ -393,66 +345,6 @@ def api_drop(request):
     enrollment.delete()
 
     return JsonResponse({"message": f"退選成功：{course_name}"})
-
-
-@login_required
-def api_community_posts(request):
-    try:
-        role = request.user.profile.role
-    except Exception:
-        return JsonResponse({"錯誤訊息": "您沒有權限存取此功能"}, status=403)
-    if role != "student":
-        return JsonResponse({"錯誤訊息": "此區僅開放學生使用"}, status=403)
-
-    if request.method == "GET":
-        posts = []
-        for p in CommunityPost.objects.select_related("course").all()[:100]:
-            posts.append({
-                "id": p.id,
-                "content": p.content,
-                "course_name": p.course.name if p.course else "",
-                "created_at": p.created_at.strftime("%Y-%m-%d %H:%M"),
-                "mine": p.student_id == request.user.id,
-            })
-        return JsonResponse({"posts": posts})
-
-    if request.method == "POST":
-        try:
-            data = json.loads(request.body or b"{}")
-        except (json.JSONDecodeError, UnicodeDecodeError):
-            return JsonResponse({"錯誤訊息": "無效的請求內容"}, status=400)
-
-        content = (data.get("content") or "").strip()
-        if not content:
-            return JsonResponse({"錯誤訊息": "發文內容不可空白"}, status=400)
-        if len(content) > 500:
-            return JsonResponse({"錯誤訊息": "發文內容上限 500 字"}, status=400)
-
-        course = None
-        course_id = data.get("course_id")
-        if course_id:
-            course = Course.objects.filter(id=course_id).first()
-
-        post = CommunityPost.objects.create(
-            student=request.user, course=course, content=content
-        )
-        return JsonResponse({"message": "發文成功", "id": post.id})
-
-    if request.method == "DELETE":
-        try:
-            data = json.loads(request.body or b"{}")
-        except (json.JSONDecodeError, UnicodeDecodeError):
-            return JsonResponse({"錯誤訊息": "無效的請求內容"}, status=400)
-
-        post_id = data.get("post_id")
-        deleted, _ = CommunityPost.objects.filter(
-            id=post_id, student=request.user
-        ).delete()
-        if not deleted:
-            return JsonResponse({"錯誤訊息": "只能刪除自己的貼文"}, status=403)
-        return JsonResponse({"message": "已刪除"})
-
-    return JsonResponse({"錯誤訊息": "不支援的請求方法"}, status=405)
 
 
 @role_required("student")
@@ -506,9 +398,8 @@ def api_withdrawal_request(request):
     if request.method != "POST":
         return JsonResponse({"錯誤訊息": "不支援的請求方法"}, status=405)
 
-    try:
-        data = json.loads(request.body or b"{}")
-    except (json.JSONDecodeError, UnicodeDecodeError):
+    data = parse_json_body(request)
+    if data is None:
         return JsonResponse({"錯誤訊息": "無效的請求內容"}, status=400)
 
     enrollment_id = data.get("enrollment_id")
@@ -546,6 +437,39 @@ def api_withdrawal_request(request):
             "錯誤訊息": f"停修後總學分將剩 {after:g}，低於最低下限 {WITHDRAWAL_MIN_CREDITS:g} 學分"
         }, status=400)
 
-    reason = (data.get("reason") or "").strip()[:200]
+    reason = (data.get("reason") or "").strip()
+    if not reason:
+        return JsonResponse({"錯誤訊息": "請填寫停修原因"}, status=400)
+    if len(reason) > 500:
+        return JsonResponse({"錯誤訊息": "停修原因最多 500 字"}, status=400)
     WithdrawalRequest.objects.create(enrollment=enrollment, reason=reason)
     return JsonResponse({"message": f"已送出停修申請：{enrollment.course.name}"})
+
+
+@role_required("student")
+def api_withdrawal_cancel(request):
+    if request.method != "POST":
+        return JsonResponse({"錯誤訊息": "不支援的請求方法"}, status=405)
+
+    data = parse_json_body(request)
+    if data is None:
+        return JsonResponse({"錯誤訊息": "無效的請求內容"}, status=400)
+
+    request_id = data.get("request_id")
+    if not request_id:
+        return JsonResponse({"錯誤訊息": "缺少 request_id"}, status=400)
+
+    try:
+        withdrawal = WithdrawalRequest.objects.select_related(
+            "enrollment__course"
+        ).get(
+            id=request_id,
+            enrollment__student=request.user,
+            status="pending",
+        )
+    except WithdrawalRequest.DoesNotExist:
+        return JsonResponse({"錯誤訊息": "找不到可撤回的審核中申請"}, status=404)
+
+    course_name = withdrawal.enrollment.course.name
+    withdrawal.delete()
+    return JsonResponse({"message": f"已撤回停修申請：{course_name}"})

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}授課課表｜CampusFlow{% endblock %}
+{% block title %}授課課表｜CourseHub{% endblock %}
 
 {% block content %}
 <h1 class="cf-page-title">授課課表</h1>
@@ -63,25 +63,18 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="/static/campusflow.js"></script>
 <script>
 (function() {
     var weekly = {{ weekly_json|safe }};
-    document.getElementById('gridBody').innerHTML = cfBuildGridBody(9);
-    var tbody = document.getElementById('gridBody');
-    for (var p = 1; p <= 9; p++) {
-        for (var d = 1; d <= 5; d++) {
-            var cell = weekly[d + "-" + p];
-            var td = tbody.querySelector("td[data-weekday='" + d + "'][data-period='" + p + "']");
-            if (!td) continue;
-            if (cell) {
-                td.classList.remove('cf-slot-free');
-                var cls = cell.course_type === "required" ? "cf-block-required" : "cf-block-elective";
-                td.innerHTML = "<div class='cf-course-block " + cls + "'><span class='cname'>" + cfEscape(cell.course_name) + "</span>" +
-                    (cell.location ? "<span class='cmeta'>" + cfEscape(cell.location) + "</span>" : "") + "</div>";
-            }
-        }
-    }
+    document.getElementById('gridBody').innerHTML = cfBuildGridBody(8);
+    var cells = Object.keys(weekly).map(function(key) {
+        var parts = key.split('-');
+        var cell = weekly[key];
+        cell.weekday = parseInt(parts[0], 10);
+        cell.period = parseInt(parts[1], 10);
+        return cell;
+    });
+    cfRenderCells(cells, { showTeacher: false });
 })();
 </script>
 {% endblock %}

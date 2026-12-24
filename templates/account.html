@@ -1,11 +1,10 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}帳號管理｜CampusFlow{% endblock %}
+{% block title %}帳號管理｜CourseHub{% endblock %}
 
 {% block content %}
 <h1 class="cf-page-title">帳號管理</h1>
-<p class="cf-page-sub">僅頭貼與帳號名稱可修改，其餘資料由教務系統同步、唯讀。</p>
 
 <div class="cf-grid-12">
     <div class="cf-col-5">
@@ -25,8 +24,12 @@
             </div>
 
             <div class="cf-field">
-                <label for="usernameInput">帳號名稱（暱稱）</label>
-                <input type="text" id="usernameInput" class="cf-input" value="{{ account.username }}" maxlength="20">
+                <label for="usernameInput">帳號名稱</label>
+                <input type="text" id="usernameInput" class="cf-input" value="{{ account.username }}" readonly>
+            </div>
+            <div class="cf-field">
+                <label for="realNameInput">姓名</label>
+                <input type="text" id="realNameInput" class="cf-input" value="{{ account.real_name|default:'' }}" readonly>
             </div>
 
             <button type="button" class="cf-btn cf-btn-primary" id="saveBtn" style="width:100%;">儲存變更</button>
@@ -42,13 +45,6 @@
     </div>
 
     <div class="cf-col-7">
-        <div class="cf-card">
-            <div class="cf-card-title">個人資料（唯讀）</div>
-            <table class="cf-table">
-                <tbody id="readonlyTable"></tbody>
-            </table>
-        </div>
-
         <div class="cf-card">
             <div class="cf-card-title">變更密碼</div>
             <div class="cf-field">
@@ -68,58 +64,21 @@
     </div>
 </div>
 
-<div id="toast" class="cf-toast"></div>
 
-{{ account|json_script:"account-data" }}
+
 {% endblock %}
 
 {% block extra_js %}
-<script src="/static/campusflow.js"></script>
+
 <script>
 (function() {
-    var account = JSON.parse(document.getElementById('account-data').textContent);
-    var roleLabels = { student: "學生", teacher: "老師", admin: "管理員" };
-
-    function toast(msg) {
-        var t = document.getElementById('toast');
-        t.textContent = msg;
-        t.classList.add('show');
-        setTimeout(function() { t.classList.remove('show'); }, 2500);
-    }
-
-    function renderReadonly() {
-        var rows = [
-            ["角色", roleLabels[account.role] || account.role],
-        ];
-        if (account.role === 'student') {
-            rows.push(["學號", account.student_id || "-"]);
-            rows.push(["班級", account.class_name || "-"]);
-            rows.push(["系所", account.department_name || "-"]);
-            rows.push(["年級", account.grade ? account.grade + " 年級" : "-"]);
-            rows.push(["導師", account.advisor_name || "-"]);
-            rows.push(["入學年", account.enrollment_year || "-"]);
-            rows.push(["修業別", account.program_type || "-"]);
-        } else if (account.role === 'teacher') {
-            rows.push(["職稱單位", account.department_name || "-"]);
-            rows.push(["研究室", account.office_location || "-"]);
-            rows.push(["分機", account.office_phone || "-"]);
-            rows.push(["Office Hour", account.office_hours || "-"]);
-        }
-        rows.push(["電子信箱", account.email || "-"]);
-
-        var html = rows.map(function(r) {
-            return "<tr><td style='width:140px; color:var(--cf-text-muted);'>" + r[0] + "</td><td>" + (r[1] || "-") + "</td></tr>";
-        }).join("");
-        document.getElementById('readonlyTable').innerHTML = html;
-    }
-    if (account) renderReadonly();
 
     var avatarInput = document.getElementById('avatarInput');
     avatarInput.addEventListener('change', function() {
         var file = avatarInput.files[0];
         if (!file) return;
         if (!file.type.startsWith('image/')) {
-            toast('頭貼僅支援圖片檔案');
+            cfToast('頭貼僅支援圖片檔案');
             return;
         }
         var reader = new FileReader();
@@ -131,23 +90,19 @@
 
     document.getElementById('saveBtn').addEventListener('click', function() {
         var fd = new FormData();
-        var newName = document.getElementById('usernameInput').value.trim();
-        if (newName) fd.append('username', newName);
         if (avatarInput.files[0]) fd.append('avatar', avatarInput.files[0]);
 
         cfFetchJSON('/api/account/update/', { method: 'POST', body: fd })
             .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }); })
             .then(function(res) {
                 if (res.ok) {
-                    toast('帳號設定已更新');
-                    account = res.d.user;
-                    renderReadonly();
+                    cfToast('帳號設定已更新');
                 } else {
                     var msg = res.d['錯誤訊息'];
-                    toast(typeof msg === 'object' ? JSON.stringify(msg) : (msg || '更新失敗'));
+                    cfToast(typeof msg === 'object' ? JSON.stringify(msg) : (msg || '更新失敗'));
                 }
             })
-            .catch(function() { toast('更新失敗，請稍後再試'); });
+            .catch(function() { cfToast('更新失敗，請稍後再試'); });
     });
 
     document.getElementById('pwdBtn').addEventListener('click', function() {
@@ -162,15 +117,15 @@
         .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }); })
         .then(function(res) {
             if (res.ok) {
-                toast('密碼已變更');
+                cfToast('密碼已變更');
                 document.getElementById('oldPwd').value = '';
                 document.getElementById('newPwd').value = '';
                 document.getElementById('confirmPwd').value = '';
             } else {
-                toast(res.d['錯誤訊息'] || '變更失敗');
+                cfToast(res.d['錯誤訊息'] || '變更失敗');
             }
         })
-        .catch(function() { toast('變更失敗，請稍後再試'); });
+        .catch(function() { cfToast('變更失敗，請稍後再試'); });
     });
 })();
 </script>

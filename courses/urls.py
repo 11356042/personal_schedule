@@ -23,7 +23,6 @@ urlpatterns = [
     path("api/student/enroll/", views_student.api_enroll, name="api_student_enroll"),
     path("api/student/drop/", views_student.api_drop, name="api_student_drop"),
     path("api/student/course/<int:course_id>/syllabus/", views_student.api_course_syllabus, name="api_student_course_syllabus"),
-    path("api/student/community/", views_student.api_community_posts, name="api_student_community"),
     # Teacher APIs
     path("api/teacher/grade/", views_teacher.api_grade, name="api_teacher_grade"),
     path("api/teacher/syllabus/", views_teacher.api_teacher_syllabus, name="api_teacher_syllabus"),
@@ -36,6 +35,7 @@ urlpatterns = [
     path("api/admin/user/create/", views_admin.api_user_create, name="api_admin_user_create"),
     path("api/admin/user/<int:user_id>/role/", views_admin.api_user_role, name="api_admin_user_role"),
     path("api/admin/user/<int:user_id>/reset-password/", views_admin.api_user_reset_password, name="api_admin_user_reset_password"),
+    path("api/admin/user/<int:user_id>/delete/", views_admin.api_user_delete, name="api_admin_user_delete"),
     path("api/admin/enrollments/", views_admin.api_enrollment_list, name="api_admin_enrollments"),
     path("api/admin/enroll/force-add/", views_admin.api_force_add, name="api_admin_force_add"),
     path("api/admin/enroll/force-drop/", views_admin.api_force_drop, name="api_admin_force_drop"),
