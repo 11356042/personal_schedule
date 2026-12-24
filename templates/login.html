@@ -4,60 +4,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>登入｜CampusFlow 選課系統</title>
+    <title>登入｜CourseHub 選課系統</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Instrument+Sans:wght@400;500;600&family=Space+Mono:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{% static 'campusflow.css' %}">
-    <style>
-        body { align-items: center; justify-content: center; }
-        .login-wrap {
-            width: 100%;
-            max-width: 400px;
-            padding: 24px;
-        }
-        .login-brand {
-            text-align: center;
-            margin-bottom: 24px;
-        }
-        .login-brand img { height: 64px; margin-bottom: 12px; }
-        .login-brand h1 {
-            font-size: 1.5rem;
-            color: var(--cf-primary);
-            letter-spacing: 0.03em;
-        }
-        .login-brand p {
-            color: var(--cf-text-muted);
-            font-size: 0.88rem;
-            margin: 4px 0 0;
-        }
-        .login-card { padding: 28px; }
-        .pwd-wrap { position: relative; }
-        .pwd-wrap .cf-input { padding-right: 44px; }
-        .pwd-toggle {
-            position: absolute;
-            right: 8px;
-            top: 50%;
-            transform: translateY(-50%);
-            background: none;
-            border: none;
-            cursor: pointer;
-            font-size: 1rem;
-            color: var(--cf-text-muted);
-            padding: 4px;
-        }
-        .login-error {
-            display: none;
-            margin-bottom: 14px;
-        }
-    </style>
+    <link rel="stylesheet" href="{% static 'login.css' %}">
 </head>
 <body>
 <div class="login-wrap">
     <div class="login-brand">
         <img src="{% static 'imgs/校徽.png' %}" alt="校徽">
-        <h1>CampusFlow</h1>
-        <p>國立臺北商業大學 多角色選課系統</p>
+        <h1>CourseHub</h1>
+        <p>國立臺北商業大學 選課系統</p>
     </div>
 
     <div class="cf-card login-card">
@@ -76,71 +35,77 @@
             </div>
         </div>
 
+        <div class="cf-field" style="display:flex; align-items:center; gap:8px;">
+            <input type="checkbox" id="rememberAccount" style="width:16px; height:16px;">
+            <label for="rememberAccount" style="margin:0; cursor:pointer;">記住帳號</label>
+        </div>
+
         <button type="button" class="cf-btn cf-btn-primary" id="loginBtn" style="width:100%; margin-top:6px;">登入系統</button>
+        <button type="button" class="cf-btn cf-btn-outline" id="openRegisterModal" style="width:100%; margin-top:10px;">註冊新帳號</button>
     </div>
 </div>
 
-<script>
-(function() {
-    var account = document.getElementById('account');
-    var password = document.getElementById('password');
-    var errorBox = document.getElementById('loginError');
-    var loginBtn = document.getElementById('loginBtn');
-    var pwdToggle = document.getElementById('pwdToggle');
+<div id="registerModal" class="register-modal">
+    <div class="cf-card register-card">
+        <div class="cf-card-title">
+            <span>註冊新帳號</span>
+            <button type="button" class="cf-btn cf-btn-sm" id="closeRegisterModal">關閉</button>
+        </div>
+        <div id="registerError" class="cf-banner cf-banner-error" style="display:none; margin-bottom:14px;"></div>
+        <form id="registerForm" action="/register/" method="post">
+            {% csrf_token %}
+            <div class="cf-field">
+                <label for="reg_username">帳號</label>
+                <input type="text" id="reg_username" name="username" class="cf-input" required>
+            </div>
+            <div class="cf-field">
+                <label for="reg_real_name">姓名</label>
+                <input type="text" id="reg_real_name" name="real_name" class="cf-input" required>
+            </div>
+            <div class="cf-field" id="studentIdGroup">
+                <label for="reg_student_id">學號（8 碼）</label>
+                <input type="text" id="reg_student_id" name="student_id" class="cf-input" maxlength="8">
+            </div>
+            <div class="cf-field">
+                <label for="reg_password">密碼</label>
+                <input type="password" id="reg_password" name="password" class="cf-input" required>
+            </div>
+            <div class="cf-field">
+                <label for="reg_password_confirm">確認密碼</label>
+                <input type="password" id="reg_password_confirm" name="password_confirm" class="cf-input" required>
+            </div>
+            <div class="cf-field">
+                <label for="reg_role">身分</label>
+                <select id="reg_role" name="role" class="cf-input">
+                    <option value="student">學生</option>
+                    <option value="teacher">老師</option>
+                </select>
+            </div>
+            <div class="cf-field" id="programGroup">
+                <label for="reg_program_type">修業別</label>
+                <select id="reg_program_type" name="program_type" class="cf-input">
+                    <option value="">學制</option>
+                    <option value="進修學士班">進修學士班</option>
+                    <option value="碩士班">碩士班</option>
+                    <option value="四技">四技</option>
+                    <option value="五專">五專</option>
+                    <option value="二技">二技</option>
+                </select>
+            </div>
+            <div class="cf-field" id="classGroup">
+                <label for="reg_school_class">班級</label>
+                <select id="reg_school_class" name="school_class" class="cf-input">
+                    <option value="">請選擇班級</option>
+                    {% for c in school_classes %}
+                    <option value="{{ c.id }}">{{ c.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <button type="submit" class="cf-btn cf-btn-primary" style="width:100%;">送出註冊</button>
+        </form>
+    </div>
+</div>
 
-    pwdToggle.addEventListener('click', function() {
-        var isHidden = password.type === 'password';
-        password.type = isHidden ? 'text' : 'password';
-        pwdToggle.textContent = isHidden ? '🙈' : '👁';
-    });
-
-    function showError(msg) {
-        errorBox.textContent = msg;
-        errorBox.style.display = 'flex';
-    }
-
-    function doLogin() {
-        errorBox.style.display = 'none';
-        var acc = account.value.trim();
-        var pwd = password.value;
-        if (!acc || !pwd) {
-            showError('請輸入帳號與密碼');
-            return;
-        }
-        loginBtn.disabled = true;
-        loginBtn.textContent = '登入中...';
-
-        fetch('/api/login/', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ account: acc, password: pwd })
-        })
-        .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }); })
-        .then(function(res) {
-            if (res.ok && res.d.redirect_url) {
-                window.location.href = res.d.redirect_url;
-            } else {
-                var msg = res.d['錯誤訊息'] || '登入失敗，請稍後再試';
-                showError(typeof msg === 'object' ? JSON.stringify(msg) : msg);
-                loginBtn.disabled = false;
-                loginBtn.textContent = '登入系統';
-            }
-        })
-        .catch(function() {
-            showError('無法連線至伺服器，請確認網路狀態');
-            loginBtn.disabled = false;
-            loginBtn.textContent = '登入系統';
-        });
-    }
-
-    loginBtn.addEventListener('click', doLogin);
-    password.addEventListener('keydown', function(e) {
-        if (e.key === 'Enter') doLogin();
-    });
-    account.addEventListener('keydown', function(e) {
-        if (e.key === 'Enter') password.focus();
-    });
-})();
-</script>
+<script src="{% static 'login.js' %}"></script>
 </body>
 </html>

@@ -1,15 +1,35 @@
 {% extends "base.html" %}
 
-{% block title %}帳號管理｜CampusFlow{% endblock %}
+{% block title %}使用者帳號管理｜CourseHub{% endblock %}
 
 {% block content %}
-<h1 class="cf-page-title">帳號管理</h1>
-<p class="cf-page-sub">共 <span class="num">{{ profiles|length }}</span> 個帳號；可調整角色、重設密碼（重設後該帳號所有登入工作階段將失效）。</p>
+<h1 class="cf-page-title">使用者帳號管理</h1>
+<p class="cf-page-sub">共 <span class="num">{{ profiles|length }}</span> 個帳號；可調整角色、重設密碼或刪除帳號。</p>
 
 <div class="cf-card">
     <div class="cf-card-title">
         <span>帳號清單</span>
         <button type="button" class="cf-btn cf-btn-primary" id="openCreate">新增帳號</button>
+    </div>
+    <div class="cf-filter-bar" style="margin-bottom:16px;">
+        <div class="cf-field">
+            <label for="filterRole">角色</label>
+            <select id="filterRole" class="cf-select">
+                <option value="">全部角色</option>
+                <option value="student">學生</option>
+                <option value="teacher">老師</option>
+                <option value="admin">管理員</option>
+            </select>
+        </div>
+        <div class="cf-field">
+            <label for="filterClass">班級</label>
+            <select id="filterClass" class="cf-select">
+                <option value="">全部班級</option>
+                {% for sc in classes %}
+                <option value="{{ sc.id }}">{{ sc.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
     </div>
     <table class="cf-table">
         <thead>
@@ -19,12 +39,13 @@
                 <th>角色</th>
                 <th>學號</th>
                 <th>班級</th>
+                <th>修業別</th>
                 <th>操作</th>
             </tr>
         </thead>
         <tbody>
             {% for p in profiles %}
-            <tr>
+            <tr data-user-row data-role="{{ p.role }}" data-class="{{ p.school_class.id|default:'' }}">
                 <td class="num">{{ p.user.username }}</td>
                 <td>{{ p.real_name|default:"-" }}</td>
                 <td>
@@ -37,12 +58,14 @@
                 </td>
                 <td class="num">{{ p.student_id|default:"-" }}</td>
                 <td>{{ p.school_class.name|default:"-" }}</td>
-                <td style="text-align:right;">
-                    <button type="button" class="cf-btn cf-btn-outline cf-btn-sm" data-reset="{{ p.user.id }}" data-name="{{ p.user.username }}">重設密碼</button>
+                <td>{{ p.program_type|default:"-" }}</td>
+                <td style="white-space:nowrap;">
+                    <button type="button" class="cf-btn cf-btn-outline cf-btn-sm" data-reset-user="{{ p.user.id }}" data-username="{{ p.user.username|escape }}">重設密碼</button>
+                    <button type="button" class="cf-btn cf-btn-danger cf-btn-sm" data-delete-user="{{ p.user.id }}" data-username="{{ p.user.username|escape }}">刪除</button>
                 </td>
             </tr>
             {% empty %}
-            <tr><td colspan="6" style="color:var(--cf-text-muted);">尚無帳號。</td></tr>
+            <tr><td colspan="7" style="color:var(--cf-text-muted);">尚無帳號。</td></tr>
             {% endfor %}
         </tbody>
     </table>
@@ -86,27 +109,23 @@
                         {% endfor %}
                     </select>
                 </div>
+                <div class="cf-field" id="programField">
+                    <label for="uProgramType">修業別</label>
+                    <select id="uProgramType" class="cf-select">
+                        <option value="">— 請選擇修業別 —</option>
+                        <option value="進修學士班">進修學士班</option>
+                        <option value="碩士班">碩士班</option>
+                        <option value="四技">四技</option>
+                        <option value="五專">五專</option>
+                        <option value="二技">二技</option>
+                    </select>
+                </div>
             </div>
             <div class="foot">
                 <button type="button" class="cf-btn cf-btn-outline" data-close="userModal">取消</button>
                 <button type="button" class="cf-btn cf-btn-primary" id="userSubmit">建立</button>
             </div>
         </form>
-    </div>
-</div>
-
-<div class="cf-modal-overlay" id="resetModal">
-    <div class="cf-modal">
-        <h3>重設密碼：<span id="resetName"></span></h3>
-        <div class="cf-field">
-            <label for="rPassword">新密碼（至少8碼，含大小寫與數字）</label>
-            <input type="password" id="rPassword" class="cf-input">
-        </div>
-        <p style="font-size:0.8rem; color:var(--cf-warn);">重設後該帳號的所有登入工作階段將立即失效。</p>
-        <div class="foot">
-            <button type="button" class="cf-btn cf-btn-outline" data-close="resetModal">取消</button>
-            <button type="button" class="cf-btn cf-btn-primary" id="resetSubmit">重設</button>
-        </div>
     </div>
 </div>
 
@@ -120,18 +139,15 @@
     </div>
 </div>
 
-<div id="toast" class="cf-toast"></div>
+
 {% endblock %}
 
 {% block extra_js %}
-<script src="/static/campusflow.js"></script>
+
 <script>
 (function() {
-    var toastEl = document.getElementById('toast');
     function toast(msg) {
-        toastEl.textContent = msg;
-        toastEl.classList.add('show');
-        setTimeout(function() { toastEl.classList.remove('show'); }, 2500);
+        cfToast(msg);
     }
     function alertMsg(msg) {
         document.getElementById('alertMsg').textContent = msg;
@@ -143,8 +159,19 @@
         });
     });
 
+    function filterUsers() {
+        var role = document.getElementById('filterRole').value;
+        var cls = document.getElementById('filterClass').value;
+        document.querySelectorAll('[data-user-row]').forEach(function(row) {
+            var show = (!role || row.dataset.role === role) && (!cls || row.dataset.class === cls);
+            row.style.display = show ? "" : "none";
+        });
+    }
+    document.getElementById('filterRole').addEventListener('change', filterUsers);
+    document.getElementById('filterClass').addEventListener('change', filterUsers);
+
     // 角色切換
-    document.querySelectorAll('[data-role]').forEach(function(sel) {
+    document.querySelectorAll('select[data-role]').forEach(function(sel) {
         sel.addEventListener('change', function() {
             var userId = sel.dataset.role;
             cfFetchJSON('/api/admin/user/' + userId + '/role/', {
@@ -159,6 +186,40 @@
         });
     });
 
+    // 重設密碼與刪除帳號
+    document.querySelectorAll('[data-reset-user]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            var password = window.prompt('為 ' + btn.dataset.username + ' 設定新密碼（8–50 字元，含大寫、小寫與數字）：');
+            if (!password) return;
+            cfFetchJSON('/api/admin/user/' + btn.dataset.resetUser + '/reset-password/', {
+                method: 'POST', body: { password: password }
+            })
+            .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }); })
+            .then(function(res) {
+                if (res.ok) toast(res.d.message || '密碼已重設');
+                else alertMsg(res.d['錯誤訊息'] || '重設失敗');
+            });
+        });
+    });
+
+    document.querySelectorAll('[data-delete-user]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            if (!window.confirm('確定刪除帳號「' + btn.dataset.username + '」？相關資料將一併刪除，無法復原。')) return;
+            cfFetchJSON('/api/admin/user/' + btn.dataset.deleteUser + '/delete/', {
+                method: 'POST', body: {}
+            })
+            .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }); })
+            .then(function(res) {
+                if (res.ok) {
+                    toast(res.d.message || '已刪除');
+                    setTimeout(function() { window.location.reload(); }, 600);
+                } else {
+                    alertMsg(res.d['錯誤訊息'] || '刪除失敗');
+                }
+            });
+        });
+    });
+
     // 新增帳號
     document.getElementById('openCreate').addEventListener('click', function() {
         document.getElementById('uUsername').value = "";
@@ -166,6 +227,7 @@
         document.getElementById('uRealName').value = "";
         document.getElementById('uStudentId').value = "";
         document.getElementById('uClass').value = "";
+        document.getElementById('uProgramType').value = "";
         document.getElementById('uRole').value = "student";
         toggleStudentFields();
         document.getElementById('userModal').classList.add('show');
@@ -175,6 +237,7 @@
         var isStudent = document.getElementById('uRole').value === "student";
         document.getElementById('sidField').style.display = isStudent ? "" : "none";
         document.getElementById('clsField').style.display = isStudent ? "" : "none";
+        document.getElementById('programField').style.display = isStudent ? "" : "none";
     }
     document.getElementById('uRole').addEventListener('change', toggleStudentFields);
 
@@ -187,6 +250,7 @@
                 real_name: document.getElementById('uRealName').value,
                 role: document.getElementById('uRole').value,
                 student_id: document.getElementById('uStudentId').value,
+                program_type: document.getElementById('uProgramType').value,
                 school_class_id: document.getElementById('uClass').value || null,
             }
         })
@@ -201,30 +265,6 @@
         });
     });
 
-    // 重設密碼
-    var resetTarget = null;
-    document.querySelectorAll('[data-reset]').forEach(function(btn) {
-        btn.addEventListener('click', function() {
-            resetTarget = btn.dataset.reset;
-            document.getElementById('resetName').textContent = btn.dataset.name;
-            document.getElementById('rPassword').value = "";
-            document.getElementById('resetModal').classList.add('show');
-        });
-    });
-
-    document.getElementById('resetSubmit').addEventListener('click', function() {
-        if (!resetTarget) return;
-        cfFetchJSON('/api/admin/user/' + resetTarget + '/reset-password/', {
-            method: 'POST',
-            body: { password: document.getElementById('rPassword').value }
-        })
-        .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }); })
-        .then(function(res) {
-            document.getElementById('resetModal').classList.remove('show');
-            if (res.ok) toast(res.d.message || '已重設');
-            else alertMsg(res.d['錯誤訊息'] || '重設失敗');
-        });
-    });
 })();
 </script>
 {% endblock %}

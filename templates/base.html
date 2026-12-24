@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}CampusFlow 選課系統{% endblock %}</title>
+    <title>{% block title %}CourseHub 選課系統{% endblock %}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Instrument+Sans:wght@400;500;600&family=Space+Mono:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
@@ -17,7 +17,7 @@
     <div class="cf-brand">
         <img src="{% static 'imgs/校徽.png' %}" alt="校徽">
         <div>
-            <span class="cf-brand-name">CampusFlow</span>
+            <span class="cf-brand-name">CourseHub</span>
             <span class="cf-brand-sub">國立臺北商業大學 選課系統</span>
         </div>
     </div>
@@ -26,27 +26,30 @@
         {% if role == 'student' %}
         <a href="/student/dashboard/" class="{% if request.path == '/student/dashboard/' %}active{% endif %}">首頁</a>
         <a href="/student/courses/" class="{% if '/student/courses/' in request.path %}active{% endif %}">選課系統</a>
-        <a href="/student/withdrawal/" class="{% if '/student/withdrawal/' in request.path %}active{% endif %}">停修管理</a>
-        <a href="/student/community/" class="{% if '/student/community/' in request.path %}active{% endif %}">匿名社群</a>
+        <a href="/student/withdrawal/" class="{% if '/student/withdrawal/' in request.path %}active{% endif %}">申請退選</a>
         {% elif role == 'teacher' %}
         <a href="/teacher/timetable/" class="{% if request.path == '/teacher/timetable/' %}active{% endif %}">授課課表</a>
         <a href="/teacher/courses/" class="{% if '/teacher/courses/' in request.path %}active{% endif %}">我的授課</a>
         <a href="/teacher/attendance/" class="{% if '/teacher/attendance/' in request.path %}active{% endif %}">上課點名</a>
         {% elif role == 'admin' %}
-        <a href="/admin-panel/" class="{% if request.path == '/admin-panel/' %}active{% endif %}">儀表板</a>
+        <a href="/admin-panel/" class="{% if request.path == '/admin-panel/' %}active{% endif %}">課程管理</a>
         <a href="/admin-panel/courses/" class="{% if '/admin-panel/courses/' in request.path %}active{% endif %}">選修課程總覽</a>
-        <a href="/admin-panel/users/" class="{% if '/admin-panel/users/' in request.path %}active{% endif %}">帳號管理</a>
+        <a href="/admin-panel/users/" class="{% if '/admin-panel/users/' in request.path %}active{% endif %}">使用者帳號管理</a>
         <a href="/admin-panel/enrollments/" class="{% if '/admin-panel/enrollments/' in request.path %}active{% endif %}">選課紀錄</a>
         {% endif %}
         <a href="/class-schedule/" class="{% if request.path == '/class-schedule/' %}active{% endif %}">班級課表</a>
+        {% if role != 'teacher' %}
         <a href="/teacher-schedule/" class="{% if request.path == '/teacher-schedule/' %}active{% endif %}">教師課表</a>
+        {% endif %}
         {% endwith %}
     </nav>
     <div class="cf-nav-right">
+        {% if request.user.profile.role != 'teacher' %}
         <span class="cf-lamp {% if cf_enrollment_open %}open{% else %}closed{% endif %}" title="{% if cf_semester %}作用中學期：{{ cf_semester.label }}{% else %}尚無作用中學期{% endif %}">
             <span class="dot"></span>
-            {% if cf_enrollment_open %}選課開放中{% else %}選課已鎖定{% endif %}
+            {% if cf_enrollment_open %}選課開放中{% else %}當前非選課期間{% endif %}
         </span>
+        {% endif %}
         <div class="cf-identity">
             <img class="avatar" id="navAvatar" src="{% static 'imgs/頭像.png' %}" alt="頭像">
             <div class="who">
@@ -74,24 +77,7 @@
 <div id="cfToast" class="cf-toast"></div>
 
 <script src="{% static 'common.js' %}"></script>
-<script>
-(function() {
-    var roleLabels = { student: "學生", teacher: "老師", admin: "管理員" };
-    fetch('/me/')
-        .then(function(r) { return r.json(); })
-        .then(function(data) {
-            document.getElementById('navAccount').textContent = data.account;
-            document.getElementById('navName').textContent = data.real_name || data.account;
-            document.getElementById('navRole').textContent = roleLabels[data.role] || data.role;
-            if (data.avatar) {
-                document.getElementById('navAvatar').src = data.avatar;
-            }
-        })
-        .catch(function() {
-            document.getElementById('navName').textContent = '載入失敗';
-        });
-})();
-</script>
+<script>cfInitNav();</script>
 {% block extra_js %}{% endblock %}
 </body>
 </html>

@@ -44,13 +44,13 @@ class CampusFlowPageTests(TestCase):
         res = self.client.get("/student/withdrawal/")
         self.assertEqual(res.status_code, 200)
         self.assertTemplateUsed(res, "student_withdrawal.html")
-        self.assertContains(res, "停修申請期限")
+        self.assertContains(res, "退選申請期限")
 
     def test_dashboard_shows_closed_banner_when_locked(self):
         self.semester.enrollment_open = False
         self.semester.save()
         res = self.client.get("/student/courses/")
-        self.assertContains(res, "選課系統已鎖定")
+        self.assertContains(res, "當前非選課期間")
 
 
 class ClassScheduleAPITests(TestCase):
@@ -119,9 +119,9 @@ class WithdrawalFlowTests(TestCase):
             enrollment_open=True, withdrawal_deadline=date(2026, 12, 31),
             is_current=True,
         )
-        # 4 門 5 學分、不同星期的課，總計 20 學分
+        # 3 門 5 學分、不同星期的課，總計 15 學分
         self.courses = []
-        for i, weekday in enumerate([1, 2, 3, 4]):
+        for i, weekday in enumerate([1, 2, 3]):
             c = Course.objects.create(
                 course_code=f"W{i}", name=f"停修測試課{i}", credits=5, capacity=50,
                 semester=self.semester,
@@ -159,23 +159,23 @@ class WithdrawalFlowTests(TestCase):
     def test_withdrawal_duplicate_request(self):
         eid = Enrollment.objects.get(course=self.courses[0]).id
         self.client.post("/student/api/withdrawal/request/",
-                         json.dumps({"enrollment_id": eid}),
+                         json.dumps({"enrollment_id": eid, "reason": "衝堂"}),
                          content_type="application/json")
         res = self.client.post("/student/api/withdrawal/request/",
-                               json.dumps({"enrollment_id": eid}),
+                               json.dumps({"enrollment_id": eid, "reason": "衝堂"}),
                                content_type="application/json")
         self.assertEqual(res.status_code, 409)
 
     def test_withdrawal_credit_floor_blocks(self):
-        # 20 學分停修 1 門 5 學分 → 剩 15，符合下限；再停第 2 門 → 10 < 15 擋下
+        # 15 學分停修 1 門 5 學分 → 剩 10，符合 9 學分下限；再停第 2 門 → 5 < 9 擋下
         eid1 = Enrollment.objects.get(course=self.courses[0]).id
         eid2 = Enrollment.objects.get(course=self.courses[1]).id
         res = self.client.post("/student/api/withdrawal/request/",
-                               json.dumps({"enrollment_id": eid1}),
+                               json.dumps({"enrollment_id": eid1, "reason": "衝堂"}),
                                content_type="application/json")
         self.assertEqual(res.status_code, 200)
         res = self.client.post("/student/api/withdrawal/request/",
-                               json.dumps({"enrollment_id": eid2}),
+                               json.dumps({"enrollment_id": eid2, "reason": "衝堂"}),
                                content_type="application/json")
         self.assertEqual(res.status_code, 400)
         self.assertIn("最低下限", res.json()["錯誤訊息"])
@@ -185,14 +185,14 @@ class WithdrawalFlowTests(TestCase):
         self.semester.save()
         eid = Enrollment.objects.get(course=self.courses[0]).id
         res = self.client.post("/student/api/withdrawal/request/",
-                               json.dumps({"enrollment_id": eid}),
+                               json.dumps({"enrollment_id": eid, "reason": "衝堂"}),
                                content_type="application/json")
         self.assertEqual(res.status_code, 403)
 
     def test_withdrawal_rejected_keeps_enrollment(self):
         eid = Enrollment.objects.get(course=self.courses[0]).id
         self.client.post("/student/api/withdrawal/request/",
-                         json.dumps({"enrollment_id": eid}),
+                         json.dumps({"enrollment_id": eid, "reason": "衝堂"}),
                          content_type="application/json")
         wd = WithdrawalRequest.objects.get(enrollment_id=eid)
 

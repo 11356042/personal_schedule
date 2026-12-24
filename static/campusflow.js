@@ -26,13 +26,13 @@ function cfRenderCells(cells) {
         td.classList.remove('cf-slot-preview', 'cf-slot-conflict');
     });
     cells.forEach(function(cell) {
+        if (cell.course_type === "office") return;
         var td = document.querySelector(
             ".cf-tt-table tbody td[data-weekday='" + cell.weekday + "'][data-period='" + cell.period + "']"
         );
         if (!td) return;
         var blockClass = "cf-course-block ";
         if (cell.course_type === "required") blockClass += "cf-block-required";
-        else if (cell.course_type === "office") blockClass += "cf-block-office";
         else blockClass += "cf-block-elective";
 
         var meta = [cell.teacher, cell.location].filter(Boolean).join("　");

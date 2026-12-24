@@ -1,56 +1,23 @@
 {% extends "base.html" %}
 
-{% block title %}選課系統｜CampusFlow{% endblock %}
+{% block title %}選課系統｜CourseHub{% endblock %}
 
 {% block content %}
 <h1 class="cf-page-title">選課系統</h1>
 <p class="cf-page-sub">
     {% if semester_label %}{{ semester_label }}｜{% endif %}
-    先選先贏；左下即時課表可點擊空堂加選，右側卡片可檢視大綱。
+    左側為即時課表與課程清單，右側為篩選條件；點擊空堂（＋）可直接加選。
 </p>
 
 {% if not cf_enrollment_open %}
-<div class="cf-banner cf-banner-error">目前非選課期間，選課系統已鎖定，加退選功能停用。</div>
+<div class="cf-banner cf-banner-error">當前非選課期間</div>
 {% endif %}
-
-<div class="cf-filter-bar">
-    <div class="cf-field" style="flex:2;">
-        <label for="fKeyword">關鍵字搜尋（課名或教師）</label>
-        <input type="text" id="fKeyword" class="cf-input" placeholder="輸入課程名稱或教師姓名">
-    </div>
-    <div class="cf-field">
-        <label for="fType">修別</label>
-        <select id="fType" class="cf-select">
-            <option value="">全部</option>
-            <option value="required">必修</option>
-            <option value="elective">選修</option>
-        </select>
-    </div>
-    <div class="cf-field">
-        <label for="fWeekday">星期</label>
-        <select id="fWeekday" class="cf-select">
-            <option value="">全部</option>
-            <option value="1">星期一</option>
-            <option value="2">星期二</option>
-            <option value="3">星期三</option>
-            <option value="4">星期四</option>
-            <option value="5">星期五</option>
-            <option value="6">星期六</option>
-            <option value="7">星期日</option>
-        </select>
-    </div>
-    <div class="cf-field" style="flex:0 0 auto; display:flex; align-items:center; gap:6px;">
-        <input type="checkbox" id="fNoConflict" style="width:16px; height:16px;">
-        <label for="fNoConflict" style="margin:0; cursor:pointer;">只顯示不衝堂課程</label>
-    </div>
-    <button type="button" class="cf-btn cf-btn-outline" id="fClear">清除條件</button>
-</div>
 
 <div class="cf-grid-12">
     <div class="cf-col-7">
         <div class="cf-card">
             <div class="cf-card-title">
-                <span>本學期即時課表（週一至五 第 1–9 節）</span>
+                <span>本學期即時課表（週一至五 第 1–8 節）</span>
                 <span class="cf-tag cf-tag-info num" id="summaryTag"></span>
             </div>
             <div class="cf-timetable">
@@ -69,12 +36,10 @@
                 </table>
             </div>
             <p style="margin-top:10px; font-size:0.8rem; color:var(--cf-text-muted);">
-                滑鼠移入右側課程卡片可預覽時段；點擊空堂（＋）可檢視該時段可選課程。
+                滑鼠移入課程卡片可預覽時段；點擊空堂（＋）可檢視該時段可選課程。
             </p>
         </div>
-    </div>
 
-    <div class="cf-col-5">
         <div class="cf-card">
             <div class="cf-tabs">
                 <button type="button" class="cf-tab active" data-tab="available">可選課程</button>
@@ -85,6 +50,41 @@
             </div>
             <div id="tabMine" style="display:none;">
                 <div id="myCards"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="cf-col-5">
+        <div class="cf-card">
+            <div class="cf-filter-bar" style="padding:0;">
+                <div class="cf-field" style="flex:2;">
+                    <label for="fKeyword">關鍵字搜尋（課名或教師）</label>
+                    <input type="text" id="fKeyword" class="cf-input" placeholder="輸入課程名稱或教師姓名">
+                </div>
+                <div class="cf-field">
+                    <label for="fType">修別</label>
+                    <select id="fType" class="cf-select">
+                        <option value="">全部</option>
+                        <option value="required">必修</option>
+                        <option value="elective">選修</option>
+                    </select>
+                </div>
+                <div class="cf-field">
+                    <label for="fWeekday">星期</label>
+                    <select id="fWeekday" class="cf-select">
+                        <option value="">全部</option>
+                        <option value="1">星期一</option>
+                        <option value="2">星期二</option>
+                        <option value="3">星期三</option>
+                        <option value="4">星期四</option>
+                        <option value="5">星期五</option>
+                    </select>
+                </div>
+                <div class="cf-field" style="flex:0 0 auto; display:flex; align-items:center; gap:6px;">
+                    <input type="checkbox" id="fNoConflict" style="width:16px; height:16px;">
+                    <label for="fNoConflict" style="margin:0; cursor:pointer;">只顯示不衝堂課程</label>
+                </div>
+                <button type="button" class="cf-btn cf-btn-outline" id="fClear">清除條件</button>
             </div>
         </div>
     </div>
@@ -110,29 +110,23 @@
     </div>
 </div>
 
-<div id="toast" class="cf-toast"></div>
+
 {% endblock %}
 
 {% block extra_js %}
-<script src="/static/campusflow.js"></script>
+
 <script>
 (function() {
     var enrollmentOpen = {{ cf_enrollment_open|yesno:"true,false" }};
     var state = { courses: [], enrolled: {}, occupied: {}, tab: "available" };
-    var toastEl = document.getElementById('toast');
-
     function toast(msg) {
-        toastEl.textContent = msg;
-        toastEl.classList.add('show');
-        setTimeout(function() { toastEl.classList.remove('show'); }, 2500);
+        cfToast(msg);
     }
     function esc(t) {
-        var d = document.createElement('div');
-        d.textContent = t == null ? '' : String(t);
-        return d.innerHTML;
+        return cfEscape(t);
     }
 
-    document.getElementById('gridBody').innerHTML = cfBuildGridBody(9);
+    document.getElementById('gridBody').innerHTML = cfBuildGridBody(8);
 
     document.querySelectorAll('.cf-tab').forEach(function(btn) {
         btn.addEventListener('click', function() {

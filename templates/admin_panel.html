@@ -1,13 +1,14 @@
 {% extends "base.html" %}
 
-{% block title %}管理儀表板｜CampusFlow{% endblock %}
+{% block title %}課程管理｜CourseHub{% endblock %}
 
 {% block content %}
-<h1 class="cf-page-title">管理儀表板</h1>
+<h1 class="cf-page-title">課程管理</h1>
 <p class="cf-page-sub">
     {% if semester %}作用中學期：{{ semester.label }}（{{ semester.start_date|date:"Y/m/d" }} ～ {{ semester.end_date|date:"Y/m/d" }}）{% endif %}
 </p>
 
+<div class="cf-admin-panel">
 <div class="cf-card">
     <div class="cf-card-title">
         <span>選課系統狀態</span>
@@ -19,17 +20,17 @@
     <p style="font-size:0.92rem; margin-bottom:10px;">
         <span class="cf-lamp {% if cf_enrollment_open %}open{% else %}closed{% endif %}" id="statusLamp">
             <span class="dot"></span>
-            <span id="statusText">{% if cf_enrollment_open %}選課開放中{% else %}選課已鎖定{% endif %}</span>
+            <span id="statusText">{% if cf_enrollment_open %}選課開放中{% else %}當前非選課期間{% endif %}</span>
         </span>
     </p>
     <div style="font-size:0.85rem; color:var(--cf-text-muted); display:flex; gap:24px; flex-wrap:wrap;">
         {% if semester %}
         <span>選課時程：<span class="num">{{ semester.enrollment_start|date:"Y/m/d" }}</span> ～ <span class="num">{{ semester.enrollment_end|date:"Y/m/d" }}</span></span>
-        <span>停修期限：<span class="num">{{ semester.withdrawal_deadline|date:"Y/m/d"|default:"未定" }}</span></span>
+        <span>退選期限：<span class="num">{{ semester.withdrawal_deadline|date:"Y/m/d"|default:"未定" }}</span></span>
         {% endif %}
     </div>
     <p style="font-size:0.82rem; color:var(--cf-text-muted); margin-top:10px;">
-        說明：鎖定後學生無法加退選，既有的選課紀錄與成績不受影響；強制加退選（核可旁聽、補選課）請至「選課紀錄」頁操作。
+        說明：鎖定後學生無法加退選，既有的選課紀錄不受影響；強制加退選（核可旁聽、補選課）請至「選課紀錄」頁操作。
     </p>
 </div>
 
@@ -40,19 +41,19 @@
         <div class="hint">開課成功 {{ open_success_count }} 門／未達門檻 {{ not_open_count }} 門</div>
     </div>
     <div class="cf-stat">
-        <div class="label">在修選課紀錄</div>
-        <div class="value num">{{ enroll_count }}</div>
-        <div class="hint">已停修 {{ withdrawn_count }} 筆</div>
+        <div class="label">選修課程</div>
+        <div class="value num">{{ elective_count }}</div>
+        <div class="hint">全校選修課程數</div>
     </div>
     <div class="cf-stat">
-        <div class="label">待審停修申請</div>
+        <div class="label">總選課人次</div>
+        <div class="value num">{{ enroll_count }}</div>
+        <div class="hint">在修中 {{ enroll_count }} 筆</div>
+    </div>
+    <div class="cf-stat">
+        <div class="label">待審核退選</div>
         <div class="value num {% if pending_withdrawal_count > 0 %}cf-text-warning{% endif %}">{{ pending_withdrawal_count }}</div>
         <div class="hint"><a href="/admin-panel/enrollments/">前往審核 →</a></div>
-    </div>
-    <div class="cf-stat">
-        <div class="label">帳號總數</div>
-        <div class="value num">{{ user_count }}</div>
-        <div class="hint">學生 {{ student_count }}／老師 {{ teacher_count }}／管理員 {{ admin_count }}</div>
     </div>
 </div>
 
@@ -63,7 +64,7 @@
     <div style="display:flex; gap:10px; flex-wrap:wrap;">
         <a href="/admin-panel/courses/" class="cf-btn cf-btn-primary">選修課程總覽（開課管理）</a>
         <a href="/admin-panel/users/" class="cf-btn cf-btn-outline">帳號與角色管理</a>
-        <a href="/admin-panel/enrollments/" class="cf-btn cf-btn-outline">選課紀錄／加退選／停修審核</a>
+        <a href="/admin-panel/enrollments/" class="cf-btn cf-btn-outline">選課紀錄／加退選／退選審核</a>
     </div>
 </div>
 
@@ -105,19 +106,17 @@
         </tbody>
     </table>
 </div>
+</div>
 
-<div id="toast" class="cf-toast"></div>
+
 {% endblock %}
 
 {% block extra_js %}
-<script src="/static/campusflow.js"></script>
+
 <script>
 (function() {
-    var toastEl = document.getElementById('toast');
     function toast(msg) {
-        toastEl.textContent = msg;
-        toastEl.classList.add('show');
-        setTimeout(function() { toastEl.classList.remove('show'); }, 2500);
+        cfToast(msg);
     }
 
     var btn = document.getElementById('toggleBtn');

@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 
-{% block title %}修課名單｜CampusFlow{% endblock %}
+{% block title %}修課名單｜CourseHub{% endblock %}
 
 {% block content %}
 <h1 class="cf-page-title">修課名單：{{ course.name }}</h1>
 <p class="cf-page-sub">
     <a href="/teacher/courses/" class="cf-btn cf-btn-outline cf-btn-sm">← 返回授課清單</a>
-    <span style="margin-left:10px;">共 <span class="num">{{ roster|length }}</span> 位在修學生；可登入成績（0-100）與備註（上限 200 字）。</span>
+    <span style="margin-left:10px;">共 <span class="num">{{ roster|length }}</span> 位在修學生；可填寫備註（上限 200 字）。</span>
 </p>
 
 <div class="cf-card">
@@ -16,7 +16,6 @@
                 <th>學號</th>
                 <th>姓名</th>
                 <th>班級</th>
-                <th>成績</th>
                 <th>備註</th>
                 <th></th>
             </tr>
@@ -28,37 +27,29 @@
                 <td>{{ r.real_name }}</td>
                 <td>{{ r.class_name|default:"-" }}</td>
                 <td>
-                    <input type="number" id="grade-{{ r.enrollment_id }}" class="cf-input num"
-                           value="{% if r.grade is not None %}{{ r.grade }}{% endif %}"
-                           min="0" max="100" style="width:80px;" placeholder="未給分">
-                </td>
-                <td>
                     <input type="text" id="note-{{ r.enrollment_id }}" class="cf-input"
-                           value="{{ r.note|default:'' }}" maxlength="200" style="width:180px;" placeholder="無備註">
+                           value="{{ r.note|default:'' }}" maxlength="200" style="width:100%; min-width:220px;" placeholder="無備註">
                 </td>
                 <td style="text-align:right;">
                     <button type="button" class="cf-btn cf-btn-primary cf-btn-sm" data-save="{{ r.enrollment_id }}">儲存</button>
                 </td>
             </tr>
             {% empty %}
-            <tr><td colspan="6" style="color:var(--cf-text-muted);">尚無學生選修此課程。</td></tr>
+            <tr><td colspan="5" style="color:var(--cf-text-muted);">尚無學生選修此課程。</td></tr>
             {% endfor %}
         </tbody>
     </table>
 </div>
 
-<div id="toast" class="cf-toast"></div>
+
 {% endblock %}
 
 {% block extra_js %}
-<script src="/static/campusflow.js"></script>
+
 <script>
 (function() {
-    var toastEl = document.getElementById('toast');
     function toast(msg) {
-        toastEl.textContent = msg;
-        toastEl.classList.add('show');
-        setTimeout(function() { toastEl.classList.remove('show'); }, 2500);
+        cfToast(msg);
     }
 
     document.querySelectorAll('[data-save]').forEach(function(btn) {
@@ -68,7 +59,6 @@
                 method: 'POST',
                 body: {
                     enrollment_id: parseInt(eid, 10),
-                    grade: document.getElementById('grade-' + eid).value,
                     note: document.getElementById('note-' + eid).value,
                 }
             })

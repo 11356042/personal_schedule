@@ -1,47 +1,59 @@
 {% extends "base.html" %}
 
-{% block title %}班級課表｜CampusFlow{% endblock %}
+{% block title %}班級課表｜CourseHub{% endblock %}
 
 {% block content %}
 <h1 class="cf-page-title">班級課表</h1>
-<p class="cf-page-sub">依學年、學期、系所、年級與班別查詢開課成功課程（僅顯示週一至五第 1–8 節）。</p>
+<p class="cf-page-sub">依學年、學期、學制、系所、年級與班級查詢；點擊空堂可檢視推薦課程。</p>
 
-<div class="cf-filter-bar">
-    <div class="cf-field">
-        <label for="fYear">學年</label>
-        <select id="fYear" class="cf-select"></select>
-    </div>
-    <div class="cf-field">
-        <label for="fTerm">學期</label>
-        <select id="fTerm" class="cf-select">
-            <option value="1">第 1 學期</option>
-            <option value="2">第 2 學期</option>
-        </select>
-    </div>
-    <div class="cf-field">
-        <label for="fDept">系所</label>
-        <select id="fDept" class="cf-select"></select>
-    </div>
-    <div class="cf-field">
-        <label for="fGrade">年級</label>
-        <select id="fGrade" class="cf-select">
-            <option value="">全部</option>
-            <option value="1">1 年級</option>
-            <option value="2">2 年級</option>
-            <option value="3">3 年級</option>
-            <option value="4">4 年級</option>
-        </select>
-    </div>
-    <div class="cf-field">
-        <label for="fClass">班別</label>
-        <select id="fClass" class="cf-select"></select>
+<div class="cf-card">
+    <div class="cf-filter-bar" style="padding:0;">
+        <div class="cf-field">
+            <label for="yearFilter">學年</label>
+            <select id="yearFilter" class="cf-select"></select>
+        </div>
+        <div class="cf-field">
+            <label for="semesterFilter">學期</label>
+            <select id="semesterFilter" class="cf-select">
+                <option value="1">第 1 學期</option>
+                <option value="2">第 2 學期</option>
+            </select>
+        </div>
+        <div class="cf-field">
+            <label for="programFilter">學制</label>
+            <select id="programFilter" class="cf-select">
+                <option value="">全部</option>
+            </select>
+        </div>
+        <div class="cf-field">
+            <label for="departmentFilter">系所</label>
+            <select id="departmentFilter" class="cf-select">
+                <option value="">全部</option>
+            </select>
+        </div>
+        <div class="cf-field">
+            <label for="gradeFilter">年級</label>
+            <select id="gradeFilter" class="cf-select">
+                <option value="">全部</option>
+                <option value="1">1 年級</option>
+                <option value="2">2 年級</option>
+                <option value="3">3 年級</option>
+                <option value="4">4 年級</option>
+                <option value="5">5 年級</option>
+            </select>
+        </div>
+        <div class="cf-field">
+            <label for="classFilter">班級</label>
+            <select id="classFilter" class="cf-select"></select>
+        </div>
+        <button type="button" class="cf-btn cf-btn-primary" id="loadSchedule">查詢課表</button>
     </div>
 </div>
 
 <div class="cf-card">
     <div class="cf-card-title">
-        <span id="gridCaption">課表載入中...</span>
-        <span class="cf-tag cf-tag-info num" id="gridCount"></span>
+        <span id="scheduleTitle">週課表</span>
+        <span class="cf-tag cf-tag-info num" id="courseCount"></span>
     </div>
     <div class="cf-timetable">
         <table class="cf-tt-table">
@@ -58,106 +70,172 @@
             <tbody id="gridBody"></tbody>
         </table>
     </div>
-    <p style="margin-top:10px; font-size:0.8rem; color:var(--cf-text-muted);">
-        <span class="cf-tag cf-tag-required">必修</span>
-        <span class="cf-tag cf-tag-elective">選修</span>
-    </p>
+</div>
+
+<div class="cf-modal-overlay" id="slotModal">
+    <div class="cf-modal">
+        <h3 id="slotTitle">空堂推薦課程</h3>
+        <div id="slotList"></div>
+        <div class="foot">
+            <button type="button" class="cf-btn cf-btn-outline" data-close="slotModal">關閉</button>
+        </div>
+    </div>
 </div>
 {% endblock %}
 
 {% block extra_js %}
-<script src="/static/campusflow.js"></script>
 <script>
 (function() {
-    var state = { semesters: [], departments: [], classes: [] };
-    var fYear = document.getElementById('fYear');
-    var fTerm = document.getElementById('fTerm');
-    var fDept = document.getElementById('fDept');
-    var fGrade = document.getElementById('fGrade');
-    var fClass = document.getElementById('fClass');
+    var classes = [];
+    var semesters = [];
+    var courseOptions = [];
+    var occupied = {};
 
     document.getElementById('gridBody').innerHTML = cfBuildGridBody(8);
+
+    function selectedClass() {
+        var id = document.getElementById('classFilter').value;
+        return classes.find(function(c) { return String(c.id) === id; });
+    }
+
+    function refreshClasses() {
+        var department = document.getElementById('departmentFilter').value;
+        var grade = document.getElementById('gradeFilter').value;
+        var program = document.getElementById('programFilter').value;
+        var current = document.getElementById('classFilter').value;
+        var select = document.getElementById('classFilter');
+        select.innerHTML = '';
+        classes.filter(function(c) {
+            if (department && String(c.department_id) !== department) return false;
+            if (grade && String(c.grade) !== grade) return false;
+            if (program && (c.program_types || []).indexOf(program) === -1) return false;
+            return true;
+        }).forEach(function(c) {
+            select.appendChild(cfOption(c.id, c.name));
+        });
+        if (current && classes.some(function(c) { return String(c.id) === current; })) {
+            select.value = current;
+        }
+    }
+
+    function scheduleText(schedules) {
+        return (schedules || []).map(function(s) {
+            return '星期' + s.weekday + ' 第' + s.period + '節';
+        }).join('、') || '無時段';
+    }
+
+    function hasConflict(course) {
+        return (course.schedules || []).some(function(s) {
+            return !!occupied[s.weekday + '-' + s.period];
+        });
+    }
+
+    function openSlotModal(weekday, period) {
+        var options = courseOptions.filter(function(c) {
+            var atSlot = (c.schedules || []).some(function(s) {
+                return s.weekday === parseInt(weekday, 10) && s.period === parseInt(period, 10);
+            });
+            return atSlot && !hasConflict(c);
+        });
+        var html = '';
+        if (!options.length) {
+            html = '<p style="color:var(--cf-text-muted);">此時段沒有可推薦的空堂課程。</p>';
+        } else {
+            options.forEach(function(c) {
+                html += '<div style="padding:10px 0; border-bottom:1px solid var(--cf-border);">' +
+                    '<div style="font-weight:700;">' + cfEscape(c.name) + '</div>' +
+                    '<div style="font-size:0.82rem; color:var(--cf-text-muted);">' +
+                    cfEscape(c.teacher || '-') + '　' + cfEscape(c.location || '地點待定') +
+                    '　<span class="num">' + cfEscape(c.credits) + '</span> 學分</div>' +
+                    '<div style="font-size:0.82rem;">' + cfEscape(scheduleText(c.schedules)) + '</div></div>';
+            });
+        }
+        document.getElementById('slotTitle').textContent = '星期' + weekday + ' 第 ' + period + ' 節推薦課程';
+        document.getElementById('slotList').innerHTML = html;
+        document.getElementById('slotModal').classList.add('show');
+    }
+
+    function render(data) {
+        courseOptions = data.course_options || [];
+        occupied = {};
+        (data.cells || []).forEach(function(cell) {
+            occupied[cell.weekday + '-' + cell.period] = cell;
+        });
+        document.getElementById('courseCount').textContent = '共 ' + (data.total_courses || 0) + ' 門';
+        document.getElementById('scheduleTitle').textContent =
+            (data.semester || '') + '　' + (data.class_name || '班級課表');
+
+        document.querySelectorAll('#gridBody td[data-weekday]').forEach(function(td) {
+            var weekday = parseInt(td.dataset.weekday, 10);
+            var period = parseInt(td.dataset.period, 10);
+            var cell = occupied[weekday + '-' + period];
+            td.innerHTML = '';
+            td.classList.remove('cf-slot-free');
+            td.onclick = null;
+            if (cell) {
+                var cls = cell.course_type === 'required' ? 'cf-block-required' : 'cf-block-elective';
+                td.innerHTML = '<div class="cf-course-block ' + cls + '">' +
+                    '<span class="cname">' + cfEscape(cell.course_name) + '</span>' +
+                    '<span class="cmeta">' + cfEscape([cell.location, cell.teacher].filter(Boolean).join('　')) + '</span></div>';
+            } else {
+                td.classList.add('cf-slot-free');
+                td.textContent = '+';
+                td.onclick = function() { openSlotModal(weekday, period); };
+            }
+        });
+    }
+
+    function loadSchedule() {
+        var cls = selectedClass();
+        var semester = cfSelectedSemester(semesters);
+        if (!cls || !semester) {
+            document.getElementById('gridBody').innerHTML = cfBuildGridBody(8);
+            document.getElementById('courseCount').textContent = '';
+            return;
+        }
+        var params = new URLSearchParams({
+            semester_id: semester.id,
+            class_id: cls.id
+        });
+        fetch('/api/schedule/class/?' + params.toString())
+            .then(function(r) { return r.json(); })
+            .then(render);
+    }
 
     fetch('/api/schedule/class-options/')
         .then(function(r) { return r.json(); })
         .then(function(data) {
-            state = data;
-
-            var years = [];
-            data.semesters.forEach(function(s) {
-                var m = s.label.match(/^([\d-]+)\s*學年/);
-                var y = m ? m[1] : s.label;
-                if (years.indexOf(y) === -1) years.push(y);
-            });
-            fYear.innerHTML = years.map(function(y) {
-                return "<option value='" + y + "'>" + y + " 學年</option>";
-            }).join("");
-
-            fDept.innerHTML = "<option value=''>全部系所</option>" +
-                data.departments.map(function(d) {
-                    return "<option value='" + d.id + "'>" + cfEscape(d.name) + "</option>";
-                }).join("");
-
-            fillClasses();
+            classes = data.classes || [];
+            semesters = data.semesters || [];
+            var years = Array.from(new Set(semesters.map(function(s) {
+                return String(s.academic_year);
+            })));
+            cfFillSelect('yearFilter', years.map(function(y) {
+                return { value: y, label: y };
+            }), '');
+            var current = semesters.find(function(s) { return s.is_current; }) || semesters[0];
+            if (current) {
+                document.getElementById('yearFilter').value = String(current.academic_year);
+                document.getElementById('semesterFilter').value = String(current.term);
+            }
+            cfFillSelect('programFilter', (data.program_types || []).map(function(p) {
+                return { value: p, label: p };
+            }), '全部');
+            cfFillSelect('departmentFilter', (data.departments || []).map(function(d) {
+                return { value: d.id, label: d.name };
+            }), '全部');
+            refreshClasses();
+            loadSchedule();
         });
 
-    function fillClasses() {
-        var deptId = fDept.value;
-        var grade = fGrade.value;
-        var list = state.classes.filter(function(c) {
-            if (deptId && String(c.department_id) !== deptId) return false;
-            if (grade && String(c.grade) !== grade) return false;
-            return true;
-        });
-        fClass.innerHTML = list.length === 0
-            ? "<option value=''>（無符合班級）</option>"
-            : list.map(function(c) {
-                return "<option value='" + c.id + "'>" + cfEscape(c.name) + "</option>";
-            }).join("");
-        loadSchedule();
-    }
-
-    function currentSemesterId() {
-        var year = fYear.value;
-        var term = fTerm.value;
-        var match = state.semesters.filter(function(s) {
-            return s.label.indexOf(year) === 0 && s.label.indexOf("第 " + term + " 學期") > -1;
-        })[0];
-        if (match) return match.id;
-        var cur = state.semesters.filter(function(s) { return s.is_current; })[0];
-        return cur ? cur.id : "";
-    }
-
-    function loadSchedule() {
-        var classId = fClass.value;
-        if (!classId) {
-            document.getElementById('gridCaption').textContent = "請選擇班別";
-            return;
-        }
-        var params = new URLSearchParams({
-            semester_id: currentSemesterId(),
-            class_id: classId,
-        });
-        fetch('/api/schedule/class/?' + params.toString())
-            .then(function(r) { return r.json(); })
-            .then(function(data) {
-                cfRenderCells(data.cells);
-                var label = [data.semester, data.class_name].filter(Boolean).join("　");
-                document.getElementById('gridCaption').textContent = label || "課表";
-                document.getElementById('gridCount').textContent = data.total_courses + " 門課";
-            });
-    }
-
-    [fYear, fTerm, fClass].forEach(function(el) {
-        el.addEventListener('change', loadSchedule);
+    ['departmentFilter', 'gradeFilter', 'programFilter'].forEach(function(id) {
+        document.getElementById(id).addEventListener('change', refreshClasses);
     });
-    fDept.addEventListener('change', function() {
-        fClass.value = "";
-        fillClasses();
-    });
-    fGrade.addEventListener('change', function() {
-        fClass.value = "";
-        fillClasses();
+    document.getElementById('loadSchedule').addEventListener('click', loadSchedule);
+    document.querySelectorAll('[data-close]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            document.getElementById(btn.dataset.close).classList.remove('show');
+        });
     });
 })();
 </script>

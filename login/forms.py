@@ -51,6 +51,11 @@ class RegisterForm(forms.Form):
         empty_label="請選擇班級",
         error_messages={"invalid_choice": "請選擇有效的班級"}
     )
+    program_type = forms.ChoiceField(
+        choices=UserProfile.PROGRAM_CHOICES,
+        required=False,
+        error_messages={"invalid_choice": "請選擇有效的修業別"}
+    )
 
     # 檢查帳號是否已存在
     def clean_username(self):
@@ -131,6 +136,7 @@ class RegisterForm(forms.Form):
             role=role,
             real_name=self.cleaned_data.get("real_name"),
             student_id=self.cleaned_data.get("student_id") if role == 'student' else None,
-            school_class=self.cleaned_data.get("school_class") if role == 'student' else None
+            school_class=self.cleaned_data.get("school_class") if role == 'student' else None,
+            program_type=self.cleaned_data.get("program_type", "") if role == 'student' else "",
         )
         return user
