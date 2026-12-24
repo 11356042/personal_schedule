@@ -17,8 +17,8 @@ def api_timetable(request):
     grid = build_grid_from_courses(opened)
 
     result = []
-    for weekday in range(1, 8):
-        for period in range(1, 15):
+    for weekday in range(1, 6):
+        for period in range(1, 9):
             key = (weekday, period)
             if key in grid:
                 result.append({"weekday": weekday, "period": period, **grid[key]})
@@ -55,23 +55,45 @@ def class_schedule_page(request):
 @login_required
 def api_class_schedule_options(request):
     semesters = [
-        {"id": s.id, "label": s.label, "is_current": s.is_current}
+        {
+            "id": s.id,
+            "label": s.label,
+            "is_current": s.is_current,
+            "academic_year": s.academic_year,
+            "term": s.term,
+        }
         for s in _semester_queryset()
     ]
     departments = [
         {"id": d.id, "name": d.name}
         for d in Department.objects.order_by("code")
     ]
-    classes = [
-        {
+    classes = []
+    for c in SchoolClass.objects.select_related("department").order_by("name"):
+        class_program_types = list(
+            UserProfile.objects.filter(school_class=c)
+            .exclude(program_type="")
+            .values_list("program_type", flat=True)
+            .distinct()
+        )
+        classes.append({
             "id": c.id,
             "name": c.name,
             "department_id": c.department_id,
             "grade": c.grade,
-        }
-        for c in SchoolClass.objects.select_related("department").order_by("name")
-    ]
-    return JsonResponse({"semesters": semesters, "departments": departments, "classes": classes})
+            "program_types": class_program_types,
+        })
+    program_types = list(
+        UserProfile.objects.exclude(program_type="")
+        .values_list("program_type", flat=True)
+        .distinct()
+    )
+    return JsonResponse({
+        "semesters": semesters,
+        "departments": departments,
+        "classes": classes,
+        "program_types": program_types,
+    })
 
 
 @login_required
@@ -103,10 +125,26 @@ def api_class_schedule(request):
                 courses.append(c)
 
     cells = []
+    course_options = []
     for course in courses:
+        schedules = [
+            {"weekday": s.weekday, "period": s.period}
+            for s in course.schedules.all()
+            if 1 <= s.weekday <= 5 and 1 <= s.period <= 8
+        ]
+        course_options.append({
+            "id": course.id,
+            "name": course.name,
+            "credits": str(course.credits),
+            "course_type": course.course_type,
+            "teacher": teacher_name_of(course),
+            "location": course.location,
+            "schedules": schedules,
+        })
         for s in course.schedules.all():
             if 1 <= s.weekday <= 5 and 1 <= s.period <= 8:
                 cells.append({
+                    "course_id": course.id,
                     "weekday": s.weekday,
                     "period": s.period,
                     "course_name": course.name,
@@ -119,6 +157,7 @@ def api_class_schedule(request):
         "semester": semester.label if semester else None,
         "class_name": school_class.name if school_class else None,
         "cells": cells,
+        "course_options": course_options,
         "total_courses": len(courses),
     })
 
@@ -131,7 +170,13 @@ def teacher_schedule_page(request):
 @login_required
 def api_teacher_schedule_options(request):
     semesters = [
-        {"id": s.id, "label": s.label, "is_current": s.is_current}
+        {
+            "id": s.id,
+            "label": s.label,
+            "is_current": s.is_current,
+            "academic_year": s.academic_year,
+            "term": s.term,
+        }
         for s in _semester_queryset()
     ]
     departments = [
@@ -155,6 +200,7 @@ def api_teacher_schedule_options(request):
 def api_teacher_schedule(request):
     semester_id = request.GET.get("semester_id")
     teacher_id = request.GET.get("teacher_id")
+    department_id = request.GET.get("department_id")
 
     semester = None
     if semester_id:
@@ -180,12 +226,15 @@ def api_teacher_schedule(request):
         courses = Course.objects.filter(
             teacher=teacher, semester=semester, is_open=True,
         ).prefetch_related("schedules")
+        if department_id:
+            courses = courses.filter(teacher__profile__department_id=department_id)
         opened = [c for c in courses if c.is_open_success]
         total_courses = len(opened)
         for course in opened:
             for s in course.schedules.all():
                 if 1 <= s.weekday <= 5 and 1 <= s.period <= 8:
                     cells.append({
+                        "course_id": course.id,
                         "weekday": s.weekday,
                         "period": s.period,
                         "course_name": course.name,

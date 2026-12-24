@@ -68,7 +68,7 @@ class AuthTests(TestCase):
         res = self.client.get(self.LOGIN)
         self.assertEqual(res.status_code, 200)
         self.assertTemplateUsed(res, "login.html")
-        self.assertContains(res, "CampusFlow")
+        self.assertContains(res, "CourseHub")
 
     def test_api_login_with_account_field_success(self):
         self.register(username="11356088")

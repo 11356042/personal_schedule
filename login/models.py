@@ -55,10 +55,11 @@ class UserProfile(models.Model):
     advisor_name = models.CharField("導師", max_length=50, blank=True, default="")
     enrollment_year = models.IntegerField("入學年", null=True, blank=True)
     PROGRAM_CHOICES = [
-        ("日間部", "日間部"),
-        ("夜間部", "夜間部"),
         ("進修學士班", "進修學士班"),
         ("碩士班", "碩士班"),
+        ("四技", "四技"),
+        ("五專", "五專"),
+        ("二技", "二技"),
     ]
     program_type = models.CharField("修業別", max_length=20, choices=PROGRAM_CHOICES, blank=True, default="")
 

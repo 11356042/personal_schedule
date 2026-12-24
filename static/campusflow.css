@@ -1,6 +1,6 @@
 @charset "UTF-8";
 
-/* ============ CampusFlow Design Tokens ============ */
+/* ============ CourseHub Design Tokens ============ */
 :root {
     --cf-primary: #0037B0;
     --cf-primary-hover: #1D4ED8;
@@ -338,8 +338,8 @@ a:hover { color: var(--cf-primary-hover); }
     font-weight: 600;
     border: 1px solid transparent;
 }
-.cf-tag-required { background: var(--cf-highlight); color: var(--cf-primary); }
-.cf-tag-elective { background: #EDEEF2; color: var(--cf-text-muted); }
+.cf-tag-required { background: #cfd8f9; color: var(--cf-primary); }
+.cf-tag-elective { background: #ffecd2; color: #4c240f; }
 .cf-tag-success { background: var(--cf-success-bg); color: var(--cf-success); }
 .cf-tag-warn { background: var(--cf-warn-bg); color: var(--cf-warn); }
 .cf-tag-error { background: var(--cf-error-bg); color: var(--cf-error); }
@@ -413,13 +413,14 @@ a:hover { color: var(--cf-primary-hover); }
     color: var(--cf-text-muted);
 }
 .cf-course-block {
+    min-height: 54px;
     border-radius: var(--cf-radius-sm);
-    padding: 4px 6px;
+    padding: 6px 8px;
     font-size: 0.78rem;
     line-height: 1.35;
     height: 100%;
     overflow: hidden;
-    border-left: 3px solid;
+    border-left: 4px solid;
 }
 .cf-course-block .cname { font-weight: 700; display: block; }
 .cf-course-block .cmeta {
@@ -430,29 +431,35 @@ a:hover { color: var(--cf-primary-hover); }
     overflow: hidden;
     text-overflow: ellipsis;
 }
-/* 必修藍 / 選修中性 / Office Hour 綠 */
+/* 必修 / 選修 */
 .cf-block-required {
-    background: var(--cf-highlight);
-    border-left-color: var(--cf-primary);
-    color: var(--cf-primary);
+    background: #CFD8F9;
+    border-left-color: #001551;
+    color: #001551;
 }
 .cf-block-elective {
-    background: #EDEEF2;
-    border-left-color: var(--cf-text-muted);
-    color: var(--cf-text);
-}
-.cf-block-office {
-    background: var(--cf-success-bg);
-    border-left-color: var(--cf-success);
-    color: var(--cf-success);
+    background: #FFECD2;
+    border-left-color: #4C240F;
+    color: #4C240F;
 }
 .cf-block-mine {
-    background: var(--cf-highlight);
+    background: #cfd8f9;
     border-left-color: var(--cf-primary);
     color: var(--cf-primary);
     cursor: pointer;
 }
-.cf-block-mine:hover { background: #c8d0ff; }
+.cf-block-mine:hover { background: #c3cdf3; }
+
+.week-grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.week-grid th, .week-grid td { border: 1px solid var(--cf-border); padding: 6px; text-align: center; }
+.week-grid th { background: var(--cf-highlight); color: var(--cf-primary); font-weight: 700; }
+.week-grid .period-head { width: 64px; background: var(--cf-bg); font-family: var(--font-mono); }
+.week-cell { height: 64px; vertical-align: top; text-align: left; }
+.week-cell.empty { background: var(--cf-card); }
+.week-cell.cell-required { background: #CFD8F9; color: #001551; }
+.week-cell.cell-elective { background: #FFECD2; color: #4C240F; }
+.wc-name { font-weight: 700; margin-bottom: 4px; }
+.wc-teacher, .wc-location { font-size: 0.75rem; }
 
 /* 空堂可點（選課系統即時課表用） */
 .cf-slot-free {
@@ -616,3 +623,12 @@ a:hover { color: var(--cf-primary-hover); }
     pointer-events: none;
 }
 .cf-toast.show { opacity: 1; }
+
+/* 管理員儀表板與點名列表間距 */
+.cf-admin-panel .cf-card { margin-bottom: 24px; }
+.cf-admin-panel .cf-stats { gap: 20px; margin: 24px 0; }
+.cf-attendance-table th, .cf-attendance-table td {
+    padding: 6px 10px;
+    line-height: 1.35;
+}
+.cf-attendance-table .cf-select { padding: 4px 8px; }

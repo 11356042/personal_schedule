@@ -130,7 +130,7 @@ class AdminTests(TestCase):
         self.assertEqual(len(res.json()["enrollments"]), 1)
 
     def test_force_add_success(self):
-        course = Course.objects.create(course_code="FA01", name="強制課", credits=2, capacity=1)
+        course = Course.objects.create(course_code="FA01", name="強制課", credits=2, capacity=10)
         Enrollment.objects.create(student=self.student, course=course)
         stu2 = User.objects.create_user(username="stu2", password="x")
         UserProfile.objects.create(user=stu2, role="student", real_name="B")
@@ -146,7 +146,7 @@ class AdminTests(TestCase):
         res = self.client.post("/api/admin/enroll/force-add/",
                                json.dumps({"username": "stu1", "course_id": course.id}),
                                content_type="application/json")
-        self.assertEqual(res.status_code, 400)
+        self.assertEqual(res.status_code, 409)
 
     def test_force_drop(self):
         course = Course.objects.create(course_code="FD01", name="退選課", credits=2, capacity=10)

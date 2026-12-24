@@ -1,5 +1,3 @@
-import json
-
 from django.contrib.auth import authenticate, login, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
@@ -7,31 +5,25 @@ from django.shortcuts import redirect, render
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET
 
+from config.api_utils import parse_json_body
+
 from .forms import RegisterForm
 from .models import SchoolClass, UserProfile
+
+
+HOME_URLS = {
+    "admin": "/admin-panel/",
+    "student": "/student/dashboard/",
+    "teacher": "/teacher/timetable/",
+}
 
 
 def _home_url(user):
     try:
         role = user.profile.role
-        if role == "admin":
-            return "/admin-panel/"
-        if role == "student":
-            return "/student/dashboard/"
-        if role == "teacher":
-            return "/teacher/timetable/"
     except UserProfile.DoesNotExist:
-        pass
-    return "/dashboard/"
-
-
-"""解析請求內容，必須是 JSON 物件，否則回傳 None"""
-def _parse_json(request):
-    try:
-        data = json.loads(request.body or b"{}")
-    except (json.JSONDecodeError, UnicodeDecodeError):
-        return None
-    return data if isinstance(data, dict) else None
+        role = None
+    return HOME_URLS.get(role, "/dashboard/")
 
 
 """動態取得使用者的 Profile 資料"""
@@ -115,7 +107,7 @@ def register_view(request):
 
     is_json = request.content_type == "application/json" or not request.POST
     if is_json:
-        data = _parse_json(request)
+        data = parse_json_body(request)
         if data is None:
             return JsonResponse({"錯誤訊息": INVALID_JSON_MSG}, status=400)
     else:
@@ -170,7 +162,7 @@ def login_view(request):
 
     is_json = request.content_type == "application/json" or not request.POST
     if is_json:
-        data = _parse_json(request)
+        data = parse_json_body(request)
         if data is None:
             return JsonResponse({"錯誤訊息": INVALID_JSON_MSG}, status=400)
     else:
@@ -241,16 +233,6 @@ def api_account_update(request):
         return JsonResponse({"錯誤訊息": "不支援的請求方法"}, status=405)
 
     user = request.user
-    new_username = (request.POST.get("username") or "").strip()
-
-    if new_username and new_username != user.username:
-        if len(new_username) < 3 or len(new_username) > 20:
-            return JsonResponse({"錯誤訊息": "帳號長度需為 3-20 字元"}, status=400)
-        from django.contrib.auth.models import User as UserModel
-        if UserModel.objects.filter(username__iexact=new_username).exclude(id=user.id).exists():
-            return JsonResponse({"錯誤訊息": "此帳號已被使用"}, status=400)
-        user.username = new_username
-        user.save()
 
     avatar = request.FILES.get("avatar")
     if avatar:
@@ -272,7 +254,7 @@ def api_password_change(request):
     if request.method != "POST":
         return JsonResponse({"錯誤訊息": "不支援的請求方法"}, status=405)
 
-    data = _parse_json(request)
+    data = parse_json_body(request)
     if data is None:
         return JsonResponse({"錯誤訊息": INVALID_JSON_MSG}, status=400)
 

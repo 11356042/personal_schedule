@@ -9,7 +9,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('courses', '0002_course_course_type_course_group_name_course_location_and_more'),
-        ('login', '0005_department_schoolclass_grade_and_more'),
+        ('login', '0001_initial'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

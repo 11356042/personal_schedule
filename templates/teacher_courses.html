@@ -1,10 +1,9 @@
 {% extends "base.html" %}
 
-{% block title %}我的授課｜CampusFlow{% endblock %}
+{% block title %}我的授課｜CourseHub{% endblock %}
 
 {% block content %}
 <h1 class="cf-page-title">我的授課</h1>
-<p class="cf-page-sub">檢視修課人數、填寫教學大綱（學生端即時同步）、管理修課名單與成績。</p>
 
 <div class="cf-card">
     <table class="cf-table">
@@ -34,10 +33,12 @@
                     <span class="cf-tag cf-tag-warn">未達門檻（{{ c.enrolled_count }} / {{ c.min_open }}）</span>
                     {% endif %}
                 </td>
-                <td style="text-align:right; white-space:nowrap;">
-                    <a href="/teacher/courses/{{ c.id }}/roster/" class="cf-btn cf-btn-outline cf-btn-sm">修課名單</a>
-                    <button type="button" class="cf-btn cf-btn-primary cf-btn-sm"
-                            data-syllabus="{{ c.id }}" data-course="{{ c.name }}">教學大綱</button>
+                <td>
+                    <div style="display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap;">
+                        <a href="/teacher/courses/{{ c.id }}/roster/" class="cf-btn cf-btn-outline cf-btn-sm">修課名單</a>
+                        <button type="button" class="cf-btn cf-btn-primary cf-btn-sm"
+                                data-syllabus="{{ c.id }}" data-course="{{ c.name }}">教學大綱</button>
+                    </div>
                 </td>
             </tr>
             {% empty %}
@@ -59,11 +60,11 @@
     </div>
 </div>
 
-<div id="toast" class="cf-toast"></div>
+
 {% endblock %}
 
 {% block extra_js %}
-<script src="/static/campusflow.js"></script>
+
 <script>
 (function() {
     var syllabi = {};
@@ -71,12 +72,8 @@
     syllabi[{{ c.id }}] = {{ c.syllabus|default:""|escapejs|safe }};
     {% endfor %}
     var currentId = null;
-    var toastEl = document.getElementById('toast');
-
     function toast(msg) {
-        toastEl.textContent = msg;
-        toastEl.classList.add('show');
-        setTimeout(function() { toastEl.classList.remove('show'); }, 2500);
+        cfToast(msg);
     }
 
     document.querySelectorAll('[data-syllabus]').forEach(function(btn) {

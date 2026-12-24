@@ -133,7 +133,7 @@ class GuardTests(TestCase):
         UserProfile.objects.create(user=self.student, role="student", real_name="S")
         self.client.login(username="stu1", password="x")
 
-    def test_unauthenticated_api_returns_401_or_redirect(self):
+    def test_unauthenticated_api_returns_401(self):
         self.client.logout()
         res = self.client.get("/api/student/courses/")
-        self.assertIn(res.status_code, [302, 403])
+        self.assertEqual(res.status_code, 401)

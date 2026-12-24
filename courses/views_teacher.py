@@ -1,12 +1,12 @@
 import json
 
-from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Count, Q
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
 
+from config.api_utils import parse_json_body
 from login.decorators import role_required
 
 from .models import Attendance, Course, Enrollment
@@ -20,7 +20,10 @@ def teacher_timetable(request):
     ).annotate(
         _cnt=Count("enrollments", filter=Q(enrollments__status="enrolled"))
     ).prefetch_related("schedules")
-    opened = [c for c in courses if c.is_open_success]
+    opened = [
+        c for c in courses
+        if c.is_open and c._cnt >= c.min_open
+    ]
     weekly = build_week_grid(opened)
 
     course_list = []
@@ -61,7 +64,7 @@ def teacher_courses(request):
             "location": c.location,
             "enrolled_count": c.num_enrolled,
             "capacity": c.capacity,
-            "is_open_success": c.is_open_success,
+            "is_open_success": c.is_open and c.num_enrolled >= c.min_open,
             "min_open": c.min_open,
             "syllabus": c.syllabus,
         })
@@ -78,7 +81,9 @@ def teacher_roster(request, course_id):
 
     enrollments = Enrollment.objects.filter(
         course=course, status="enrolled"
-    ).select_related("student")
+    ).select_related(
+        "student", "student__profile", "student__profile__school_class"
+    )
     roster = []
     for e in enrollments:
         profile = getattr(e.student, "profile", None)
@@ -87,7 +92,6 @@ def teacher_roster(request, course_id):
             "student_id": profile.student_id if profile else "",
             "real_name": profile.real_name if profile else e.student.username,
             "class_name": profile.school_class.name if profile and profile.school_class else "",
-            "grade": e.grade,
             "note": e.note,
         })
 
@@ -97,21 +101,13 @@ def teacher_roster(request, course_id):
     })
 
 
-@login_required
+@role_required("teacher")
 def api_grade(request):
-    try:
-        role = request.user.profile.role
-    except Exception:
-        return JsonResponse({"錯誤訊息": "您沒有權限存取此功能"}, status=403)
-    if role != "teacher":
-        return JsonResponse({"錯誤訊息": "您沒有權限存取此功能"}, status=403)
-
     if request.method != "POST":
         return JsonResponse({"錯誤訊息": "不支援的請求方法"}, status=405)
 
-    try:
-        data = json.loads(request.body or b"{}")
-    except (json.JSONDecodeError, UnicodeDecodeError):
+    data = parse_json_body(request)
+    if data is None:
         return JsonResponse({"錯誤訊息": "無效的請求內容"}, status=400)
 
     enrollment_id = data.get("enrollment_id")
@@ -126,17 +122,18 @@ def api_grade(request):
     if enrollment.course.teacher_id != request.user.id:
         return JsonResponse({"錯誤訊息": "您沒有權限管理此課程的成績"}, status=403)
 
-    grade_raw = data.get("grade", "")
-    if grade_raw == "" or grade_raw is None:
-        enrollment.grade = None
-    else:
-        try:
-            grade_val = int(grade_raw)
-            if grade_val < 0 or grade_val > 100:
+    if "grade" in data:
+        grade_raw = data.get("grade")
+        if grade_raw == "" or grade_raw is None:
+            enrollment.grade = None
+        else:
+            try:
+                grade_val = int(grade_raw)
+                if grade_val < 0 or grade_val > 100:
+                    return JsonResponse({"錯誤訊息": "成績必須是 0-100 的整數或空白"}, status=400)
+                enrollment.grade = grade_val
+            except (ValueError, TypeError):
                 return JsonResponse({"錯誤訊息": "成績必須是 0-100 的整數或空白"}, status=400)
-            enrollment.grade = grade_val
-        except (ValueError, TypeError):
-            return JsonResponse({"錯誤訊息": "成績必須是 0-100 的整數或空白"}, status=400)
 
     note = data.get("note", "")
     if len(note) > 200:
@@ -144,7 +141,9 @@ def api_grade(request):
     enrollment.note = note
 
     enrollment.save()
-    return JsonResponse({"message": "成績儲存成功"})
+    return JsonResponse({
+        "message": "成績儲存成功" if "grade" in data else "備註已儲存"
+    })
 
 
 @role_required("teacher")
@@ -164,7 +163,9 @@ def teacher_attendance(request):
         selected_course = Course.objects.filter(id=selected_id, teacher=request.user).first()
 
     if selected_course:
-        for e in Enrollment.objects.filter(course=selected_course).select_related("student"):
+        for e in Enrollment.objects.filter(course=selected_course).select_related(
+            "student", "student__profile", "student__profile__school_class"
+        ):
             profile = getattr(e.student, "profile", None)
             existing = Attendance.objects.filter(enrollment=e, date=record_date).first()
             roster.append({
@@ -183,21 +184,13 @@ def teacher_attendance(request):
     })
 
 
-@login_required
+@role_required("teacher")
 def api_attendance_save(request):
-    try:
-        role = request.user.profile.role
-    except Exception:
-        return JsonResponse({"錯誤訊息": "您沒有權限存取此功能"}, status=403)
-    if role != "teacher":
-        return JsonResponse({"錯誤訊息": "您沒有權限存取此功能"}, status=403)
-
     if request.method != "POST":
         return JsonResponse({"錯誤訊息": "不支援的請求方法"}, status=405)
 
-    try:
-        data = json.loads(request.body or b"{}")
-    except (json.JSONDecodeError, UnicodeDecodeError):
+    data = parse_json_body(request)
+    if data is None:
         return JsonResponse({"錯誤訊息": "無效的請求內容"}, status=400)
 
     course_id = data.get("course_id")
@@ -242,21 +235,13 @@ def api_attendance_save(request):
     return JsonResponse({"message": f"已儲存 {saved} 筆點名紀錄"})
 
 
-@login_required
+@role_required("teacher")
 def api_teacher_syllabus(request):
-    try:
-        role = request.user.profile.role
-    except Exception:
-        return JsonResponse({"錯誤訊息": "您沒有權限存取此功能"}, status=403)
-    if role != "teacher":
-        return JsonResponse({"錯誤訊息": "您沒有權限存取此功能"}, status=403)
-
     if request.method != "POST":
         return JsonResponse({"錯誤訊息": "不支援的請求方法"}, status=405)
 
-    try:
-        data = json.loads(request.body or b"{}")
-    except (json.JSONDecodeError, UnicodeDecodeError):
+    data = parse_json_body(request)
+    if data is None:
         return JsonResponse({"錯誤訊息": "無效的請求內容"}, status=400)
 
     course_id = data.get("course_id")

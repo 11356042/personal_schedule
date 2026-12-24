@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}上課點名｜CampusFlow{% endblock %}
+{% block title %}上課點名｜CourseHub{% endblock %}
 
 {% block content %}
 <h1 class="cf-page-title">上課點名</h1>
@@ -30,7 +30,7 @@
     <div class="cf-card-title">
         <span>{{ selected_course.name }}　<span style="font-weight:400; color:var(--cf-text-muted);">（{{ record_date }}）</span></span>
     </div>
-    <table class="cf-table">
+    <table class="cf-table cf-attendance-table">
         <thead>
             <tr>
                 <th>學號</th>
@@ -60,26 +60,30 @@
     </table>
     {% if roster %}
     <div style="margin-top:14px; text-align:right;">
+        <button type="button" class="cf-btn cf-btn-outline" id="attSelectAll">一鍵全選出席</button>
         <button type="button" class="cf-btn cf-btn-primary" id="attSave">儲存點名紀錄</button>
     </div>
     {% endif %}
 </div>
 {% endif %}
 
-<div id="toast" class="cf-toast"></div>
+
 {% endblock %}
 
 {% block extra_js %}
-<script src="/static/campusflow.js"></script>
+
 {% if roster %}
 <script>
 (function() {
-    var toastEl = document.getElementById('toast');
     function toast(msg) {
-        toastEl.textContent = msg;
-        toastEl.classList.add('show');
-        setTimeout(function() { toastEl.classList.remove('show'); }, 2500);
+        cfToast(msg);
     }
+
+    document.getElementById('attSelectAll').addEventListener('click', function() {
+        document.querySelectorAll("select[id^='att-']").forEach(function(sel) {
+            sel.value = 'present';
+        });
+    });
 
     document.getElementById('attSave').addEventListener('click', function() {
         var records = [];
