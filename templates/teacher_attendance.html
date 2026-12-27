@@ -3,11 +3,20 @@
 {% block title %}上課點名｜CourseHub{% endblock %}
 
 {% block content %}
-<h1 class="cf-page-title">上課點名</h1>
-<p class="cf-page-sub">針對已授課的課程進行出缺勤紀錄。</p>
+<style>
+    .cf-attendance-table th, .cf-attendance-table td {
+        text-align: center !important;
+        vertical-align: middle;
+        padding: 14px 10px;
+    }
+    .cf-attendance-table th { white-space: nowrap; font-weight: 600; }
+    .cf-attendance-table .cf-select { margin: 0 auto; }
+</style>
+
+<h1 class="cf-page-title" style="margin-bottom:20px;">上課點名</h1>
 
 <div class="cf-card">
-    <form method="get" action="/teacher/attendance/" class="cf-filter-bar" style="padding:0; margin-bottom:0;">
+    <form method="get" action="/teacher/attendance/" class="cf-filter-bar" style="padding:0; border:none; margin:0; background:transparent;">
         <div class="cf-field" style="flex:2;">
             <label for="course_id">課程</label>
             <select name="course_id" id="course_id" class="cf-select">
@@ -21,7 +30,7 @@
             <label for="date">日期</label>
             <input type="date" name="date" id="date" class="cf-input num" value="{{ record_date }}">
         </div>
-        <button type="submit" class="cf-btn cf-btn-primary">載入名單</button>
+        <button type="submit" class="cf-btn cf-btn-primary">查詢</button>
     </form>
 </div>
 
@@ -30,44 +39,44 @@
     <div class="cf-card-title">
         <span>{{ selected_course.name }}　<span style="font-weight:400; color:var(--cf-text-muted);">（{{ record_date }}）</span></span>
     </div>
-    <table class="cf-table cf-attendance-table">
-        <thead>
-            <tr>
-                <th>學號</th>
-                <th>姓名</th>
-                <th>班級</th>
-                <th>出缺勤</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for r in roster %}
-            <tr>
-                <td class="num">{{ r.student_id|default:"-" }}</td>
-                <td>{{ r.real_name }}</td>
-                <td>{{ r.class_name|default:"-" }}</td>
-                <td>
-                    <select id="att-{{ r.enrollment_id }}" class="cf-select" style="width:110px;">
-                        <option value="present" {% if r.status == 'present' %}selected{% endif %}>出席</option>
-                        <option value="absent" {% if r.status == 'absent' %}selected{% endif %}>缺席</option>
-                        <option value="late" {% if r.status == 'late' %}selected{% endif %}>遲到</option>
-                    </select>
-                </td>
-            </tr>
-            {% empty %}
-            <tr><td colspan="4" style="color:var(--cf-text-muted);">此課程尚無學生選修。</td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
+    <div style="overflow-x:auto;">
+        <table class="cf-table cf-attendance-table">
+            <thead>
+                <tr>
+                    <th>班級</th>
+                    <th>學號</th>
+                    <th>姓名</th>
+                    <th>出缺勤</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in roster %}
+                <tr>
+                    <td>{{ r.class_name|default:"-" }}</td>
+                    <td class="num">{{ r.student_id|default:"-" }}</td>
+                    <td style="font-weight:500;">{{ r.real_name }}</td>
+                    <td>
+                        <select id="att-{{ r.enrollment_id }}" class="cf-select" style="width:110px;">
+                            <option value="present" {% if r.status == 'present' %}selected{% endif %}>出席</option>
+                            <option value="absent" {% if r.status == 'absent' %}selected{% endif %}>缺席</option>
+                            <option value="late" {% if r.status == 'late' %}selected{% endif %}>遲到</option>
+                        </select>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" style="color:var(--cf-text-muted); padding:28px 0;">此課程尚無學生選修。</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
     {% if roster %}
-    <div style="margin-top:14px; text-align:right;">
+    <div style="margin-top:16px; text-align:right;">
         <button type="button" class="cf-btn cf-btn-outline" id="attSelectAll">一鍵全選出席</button>
         <button type="button" class="cf-btn cf-btn-primary" id="attSave">儲存點名紀錄</button>
     </div>
     {% endif %}
 </div>
 {% endif %}
-
-
 {% endblock %}
 
 {% block extra_js %}

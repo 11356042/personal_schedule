@@ -3,49 +3,67 @@
 {% block title %}我的授課｜CourseHub{% endblock %}
 
 {% block content %}
-<h1 class="cf-page-title">我的授課</h1>
+<style>
+    .cf-teacher-courses-table th, .cf-teacher-courses-table td {
+        text-align: center !important;
+        vertical-align: middle;
+        padding: 16px 12px;
+        font-size: 0.95rem;
+    }
+    .cf-teacher-courses-table th {
+        white-space: nowrap;
+        font-weight: 600;
+        font-size: 0.92rem;
+    }
+    .cf-teacher-courses-table .cf-tag { font-size: 0.82rem; padding: 4px 12px; }
+    .cf-teacher-courses-table .cf-btn-sm { font-size: 0.86rem; padding: 6px 14px; }
+</style>
 
-<div class="cf-card">
-    <table class="cf-table">
-        <thead>
-            <tr>
-                <th>科目名稱</th>
-                <th>學分</th>
-                <th>上課節次</th>
-                <th>上課地點</th>
-                <th>修課人數</th>
-                <th>開課狀態</th>
-                <th>操作</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for c in course_list %}
-            <tr>
-                <td>{{ c.name }}</td>
-                <td class="num">{{ c.credits|floatformat:"g" }}</td>
-                <td style="font-size:0.82rem;">{{ c.schedule_str|default:"-" }}</td>
-                <td>{{ c.location|default:"-" }}</td>
-                <td class="num">{{ c.enrolled_count }} / {{ c.capacity }}</td>
-                <td>
-                    {% if c.is_open_success %}
-                    <span class="cf-tag cf-tag-success">開課成功</span>
-                    {% else %}
-                    <span class="cf-tag cf-tag-warn">未達門檻（{{ c.enrolled_count }} / {{ c.min_open }}）</span>
-                    {% endif %}
-                </td>
-                <td>
-                    <div style="display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap;">
-                        <a href="/teacher/courses/{{ c.id }}/roster/" class="cf-btn cf-btn-outline cf-btn-sm">修課名單</a>
-                        <button type="button" class="cf-btn cf-btn-primary cf-btn-sm"
-                                data-syllabus="{{ c.id }}" data-course="{{ c.name }}">教學大綱</button>
-                    </div>
-                </td>
-            </tr>
-            {% empty %}
-            <tr><td colspan="7" style="color:var(--cf-text-muted);">尚無授課課程。</td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
+<h1 class="cf-page-title" style="margin-bottom:20px;">我的授課</h1>
+
+<div class="cf-card" style="margin:0;">
+    <div style="overflow-x:auto;">
+        <table class="cf-table cf-teacher-courses-table">
+            <thead>
+                <tr>
+                    <th>課程名稱</th>
+                    <th>學分</th>
+                    <th>上課節次</th>
+                    <th>上課地點</th>
+                    <th>修課人數</th>
+                    <th>開課狀態</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in course_list %}
+                <tr>
+                    <td style="font-weight:500;">{{ c.name }}</td>
+                    <td class="num">{{ c.credits|floatformat:"g" }}</td>
+                    <td>{{ c.schedule_str|default:"-" }}</td>
+                    <td>{{ c.location|default:"-" }}</td>
+                    <td class="num">{{ c.enrolled_count }} / {{ c.capacity }}</td>
+                    <td>
+                        {% if c.is_open_success %}
+                        <span class="cf-tag cf-tag-success">開課成功</span>
+                        {% else %}
+                        <span class="cf-tag cf-tag-warn">未達門檻（{{ c.enrolled_count }} / {{ c.min_open }}）</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+                            <a href="/teacher/courses/{{ c.id }}/roster/" class="cf-btn cf-btn-outline cf-btn-sm">修課名單</a>
+                            <button type="button" class="cf-btn cf-btn-primary cf-btn-sm"
+                                    data-syllabus="{{ c.id }}" data-course="{{ c.name }}">教學大綱</button>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" style="color:var(--cf-text-muted); padding:28px 0;">尚無授課課程。</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
 </div>
 
 <div class="cf-modal-overlay" id="syllabusModal">
@@ -59,8 +77,6 @@
         </div>
     </div>
 </div>
-
-
 {% endblock %}
 
 {% block extra_js %}

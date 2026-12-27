@@ -3,10 +3,9 @@
 {% block title %}選課紀錄｜CourseHub{% endblock %}
 
 {% block content %}
-<h1 class="cf-page-title">選課紀錄與退選審核</h1>
-<p class="cf-page-sub">強制加選與強制退選僅供行政用途；加選仍會檢查人數上限、學分與時段衝堂。</p>
+<h1 class="cf-page-title" style="margin-bottom:20px;">選課紀錄與退選審核</h1>
 
-<div class="cf-card">
+<div class="cf-card" style="margin:0;">
     <div class="cf-tabs">
         <button type="button" class="cf-tab active" data-tab="enrollments">選課紀錄</button>
         <button type="button" class="cf-tab" data-tab="withdrawals">退選審核</button>
@@ -21,20 +20,22 @@
             <button type="button" class="cf-btn cf-btn-primary" id="searchBtn">查詢</button>
             <button type="button" class="cf-btn cf-btn-success" id="openForceAdd">強制加選</button>
         </div>
-        <table class="cf-table">
-            <thead>
-                <tr>
-                    <th>學生帳號</th>
-                    <th>姓名</th>
-                    <th>班級</th>
-                    <th>課程</th>
-                    <th>選課時間</th>
-                    <th>狀態</th>
-                    <th>操作</th>
-                </tr>
-            </thead>
-            <tbody id="enrollTable"></tbody>
-        </table>
+        <div style="overflow-x:auto;">
+            <table class="cf-table cf-enroll-table">
+                <thead>
+                    <tr>
+                        <th>學生帳號</th>
+                        <th>姓名</th>
+                        <th>班級</th>
+                        <th>課程</th>
+                        <th>選課時間</th>
+                        <th>狀態</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody id="enrollTable"></tbody>
+            </table>
+        </div>
     </div>
 
     <div id="tabWithdrawals" style="display:none;">
@@ -48,23 +49,25 @@
                     <option value="rejected">已駁回</option>
                 </select>
             </div>
-            <button type="button" class="cf-btn cf-btn-primary" id="wdReload">重新載入</button>
+            <button type="button" class="cf-btn cf-btn-primary" id="wdReload">查詢</button>
         </div>
-        <table class="cf-table">
-            <thead>
-                <tr>
-                    <th>學生</th>
-                    <th>班級</th>
-                    <th>課程</th>
-                    <th>學分</th>
-                    <th>原因</th>
-                    <th>申請時間</th>
-                    <th>狀態</th>
-                    <th>操作</th>
-                </tr>
-            </thead>
-            <tbody id="wdTable"></tbody>
-        </table>
+        <div style="overflow-x:auto;">
+            <table class="cf-table cf-enroll-table">
+                <thead>
+                    <tr>
+                        <th>學生</th>
+                        <th>班級</th>
+                        <th>課程</th>
+                        <th>學分</th>
+                        <th>原因</th>
+                        <th>申請時間</th>
+                        <th>狀態</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody id="wdTable"></tbody>
+            </table>
+        </div>
     </div>
 </div>
 
@@ -122,8 +125,6 @@
         </div>
     </div>
 </div>
-
-
 {% endblock %}
 
 {% block extra_js %}
