@@ -3,69 +3,88 @@
 {% block title %}選修課程總覽｜CourseHub{% endblock %}
 
 {% block content %}
-<h1 class="cf-page-title">選修課程總覽</h1>
-<p class="cf-page-sub">本區為全校唯一顯示「課號」的介面；學分數僅可設定 <span class="num">0.5</span> 至 <span class="num">5.0</span>，超出範圍將以錯誤彈窗阻擋送出。</p>
+<style>
+    .cf-courses-table th,
+    .cf-courses-table td {
+        text-align: center;
+        vertical-align: middle;
+        padding: 14px 10px;
+    }
 
-<div class="cf-card">
-    <div class="cf-card-title">
-        <span>全部課程（{{ courses|length }} 門）</span>
-        <button type="button" class="cf-btn cf-btn-primary" id="openCreate">新增課程</button>
+    .cf-courses-table th {
+        white-space: nowrap;
+        font-weight: 600;
+    }
+</style>
+
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+    <h1 class="cf-page-title" style="margin:0;">選修課程總覽</h1>
+    <button type="button" class="cf-btn cf-btn-primary" id="openCreate">＋ 新增課程</button>
+</div>
+
+<div class="cf-card" style="margin:0;">
+    <div class="cf-card-title" style="margin-bottom:14px;">
+        <span>全部課程</span>
     </div>
-    <table class="cf-table">
-        <thead>
-            <tr>
-                <th>課號</th>
-                <th>科目名稱</th>
-                <th>必選修</th>
-                <th>學分</th>
-                <th>人數上限</th>
-                <th>已選</th>
-                <th>開課門檻</th>
-                <th>開課狀態</th>
-                <th>老師</th>
-                <th>上課時段</th>
-                <th>操作</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for c in courses %}
-            <tr>
-                <td class="num">{{ c.course_code }}</td>
-                <td>{{ c.name }}</td>
-                <td>
-                    {% if c.course_type == 'required' %}
-                    <span class="cf-tag cf-tag-required">必修</span>
-                    {% else %}
-                    <span class="cf-tag cf-tag-elective">選修</span>
-                    {% endif %}
-                </td>
-                <td class="num">{{ c.credits|floatformat:"g" }}</td>
-                <td class="num">{{ c.capacity }}</td>
-                <td class="num">{{ c.enrolled_count }}</td>
-                <td class="num">≥ {{ c.min_open }}</td>
-                <td>
-                    {% if c.is_open_success %}
-                    <span class="cf-tag cf-tag-success">開課成功</span>
-                    {% else %}
-                    <span class="cf-tag cf-tag-warn">未達門檻</span>
-                    {% endif %}
-                </td>
-                <td>{{ c.teacher.profile.real_name|default:"-" }}</td>
-                <td>
-                    {% for s in c.schedules.all %}
-                    <div class="num">星期{{ s.weekday }} 第{{ s.period }}節{% if c.location %}　{{ c.location }}{% endif %}</div>
-                    {% empty %}{{ c.location|default:"-" }}{% endfor %}
-                </td>
-                <td style="white-space:nowrap;">
-                    <button type="button" class="cf-btn cf-btn-outline cf-btn-sm" data-edit="{{ c.id }}">編輯</button>
-                    <button type="button" class="cf-btn cf-btn-danger cf-btn-sm" data-delete="{{ c.id }}" data-name="{{ c.name }}">刪除</button>
-                </td>
-            </tr>
-            {% empty %}
-            <tr><td colspan="11" style="color:var(--cf-text-muted);">尚無課程。</td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
+    <div style="overflow-x:auto;">
+        <table class="cf-table cf-courses-table">
+            <thead>
+                <tr>
+                    <th>課號</th>
+                    <th>課程名稱</th>
+                    <th>必選修</th>
+                    <th>學分</th>
+                    <th>人數上限</th>
+                    <th>已選</th>
+                    <th>開課門檻</th>
+                    <th>開課狀態</th>
+                    <th>老師</th>
+                    <th>上課時段</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in courses %}
+                <tr>
+                    <td class="num" style="white-space:nowrap;">{{ c.course_code }}</td>
+                    <td style="font-weight:500;">{{ c.name }}</td>
+                    <td>
+                        {% if c.course_type == 'required' %}
+                        <span class="cf-tag cf-tag-required">必修</span>
+                        {% else %}
+                        <span class="cf-tag cf-tag-elective">選修</span>
+                        {% endif %}
+                    </td>
+                    <td class="num">{{ c.credits|floatformat:"g" }}</td>
+                    <td class="num">{{ c.capacity }}</td>
+                    <td class="num">{{ c.enrolled_count }}</td>
+                    <td class="num">≥ {{ c.min_open }}</td>
+                    <td style="white-space:nowrap;">
+                        {% if c.is_open_success %}
+                        <span class="cf-tag cf-tag-success">開課成功</span>
+                        {% else %}
+                        <span class="cf-tag cf-tag-warn">未達門檻</span>
+                        {% endif %}
+                    </td>
+                    <td style="white-space:nowrap;">{{ c.teacher.profile.real_name|default:"-" }}</td>
+                    <td style="white-space:nowrap; line-height:1.6;">
+                        {% for s in c.schedules.all %}
+                        <div class="num">星期{{ s.weekday }} 第{{ s.period }}節{% if c.location %}　{{ c.location }}{% endif %}</div>
+                        {% empty %}{{ c.location|default:"-" }}{% endfor %}
+                    </td>
+                    <td style="white-space:nowrap;">
+                        <div style="display:inline-flex; gap:6px; justify-content:center;">
+                            <button type="button" class="cf-btn cf-btn-outline cf-btn-sm" data-edit="{{ c.id }}">編輯</button>
+                            <button type="button" class="cf-btn cf-btn-danger cf-btn-sm" data-delete="{{ c.id }}" data-name="{{ c.name }}">刪除</button>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="11" style="color:var(--cf-text-muted); padding:28px 0;">尚無課程。</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
 </div>
 
 <div class="cf-modal-overlay" id="courseModal">
@@ -78,7 +97,7 @@
                     <input type="text" id="fCode" class="cf-input num" placeholder="例：CS999">
                 </div>
                 <div class="cf-field">
-                    <label for="fName">科目名稱</label>
+                    <label for="fName">課程名稱</label>
                     <input type="text" id="fName" class="cf-input" required>
                 </div>
                 <div class="cf-field">

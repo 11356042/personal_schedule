@@ -3,116 +3,113 @@
 {% block title %}課程管理｜CourseHub{% endblock %}
 
 {% block content %}
-<h1 class="cf-page-title">課程管理</h1>
-<p class="cf-page-sub">
-    {% if semester %}作用中學期：{{ semester.label }}（{{ semester.start_date|date:"Y/m/d" }} ～ {{ semester.end_date|date:"Y/m/d" }}）{% endif %}
-</p>
-
-<div class="cf-admin-panel">
-<div class="cf-card">
-    <div class="cf-card-title">
-        <span>選課系統狀態</span>
-        <button type="button" id="toggleBtn" class="cf-btn {% if cf_enrollment_open %}cf-btn-danger{% else %}cf-btn-primary{% endif %}"
-                data-open="{% if cf_enrollment_open %}false{% else %}true{% endif %}">
-            {% if cf_enrollment_open %}鎖定選課{% else %}開放選課{% endif %}
-        </button>
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+    <h1 class="cf-page-title" style="margin:0;">課程管理</h1>
+    {% if semester %}
+    <div style="background:var(--cf-surface, #fff); border:1px solid var(--cf-border, #e2e8f0); padding:6px 14px; border-radius:20px; font-size:0.88rem; color:var(--cf-text-muted); box-shadow:0 1px 2px rgba(0,0,0,0.03);">
+        當前學期：<span style="color:var(--cf-text, #1e293b);">{{ semester.label }}</span>（<span class="num">{{ semester.start_date|date:"Y/m/d" }} ～ {{ semester.end_date|date:"Y/m/d" }}</span>）
     </div>
-    <p style="font-size:0.92rem; margin-bottom:10px;">
-        <span class="cf-lamp {% if cf_enrollment_open %}open{% else %}closed{% endif %}" id="statusLamp">
-            <span class="dot"></span>
-            <span id="statusText">{% if cf_enrollment_open %}選課開放中{% else %}當前非選課期間{% endif %}</span>
-        </span>
-    </p>
-    <div style="font-size:0.85rem; color:var(--cf-text-muted); display:flex; gap:24px; flex-wrap:wrap;">
+    {% endif %}
+</div>
+
+<div class="cf-admin-panel" style="display:flex; flex-direction:column; gap:20px;">
+
+    <!-- 1. 選課系統狀態 -->
+    <div class="cf-card" style="margin:0;">
+        <div class="cf-card-title" style="display:flex; justify-content:space-between; align-items:center;">
+            <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+                <span>選課系統狀態</span>
+                <span class="cf-lamp {% if cf_enrollment_open %}open{% else %}closed{% endif %}" id="statusLamp">
+                    <span class="dot"></span>
+                    <span id="statusText">{% if cf_enrollment_open %}選課開放中{% else %}當前非選課期間{% endif %}</span>
+                </span>
+            </div>
+            <button type="button" id="toggleBtn" class="cf-btn {% if cf_enrollment_open %}cf-btn-danger{% else %}cf-btn-primary{% endif %}"
+                    data-open="{% if cf_enrollment_open %}false{% else %}true{% endif %}">
+                {% if cf_enrollment_open %}鎖定選課{% else %}開放選課{% endif %}
+            </button>
+        </div>
+
         {% if semester %}
-        <span>選課時程：<span class="num">{{ semester.enrollment_start|date:"Y/m/d" }}</span> ～ <span class="num">{{ semester.enrollment_end|date:"Y/m/d" }}</span></span>
-        <span>退選期限：<span class="num">{{ semester.withdrawal_deadline|date:"Y/m/d"|default:"未定" }}</span></span>
+        <div style="display:flex; gap:24px; flex-wrap:wrap; font-size:0.88rem; color:var(--cf-text-muted); margin-top:8px; padding:10px 14px; background:var(--cf-bg, #f8fafc); border-radius:8px;">
+            <span>選課時程：<strong class="num" style="color:var(--cf-text, #334155);">{{ semester.enrollment_start|date:"Y/m/d" }}</strong> ～ <strong class="num" style="color:var(--cf-text, #334155);">{{ semester.enrollment_end|date:"Y/m/d" }}</strong></span>
+            <span>退選期限：<strong class="num" style="color:var(--cf-text, #334155);">{{ semester.withdrawal_deadline|date:"Y/m/d"|default:"未定" }}</strong></span>
+        </div>
         {% endif %}
-    </div>
-    <p style="font-size:0.82rem; color:var(--cf-text-muted); margin-top:10px;">
-        說明：鎖定後學生無法加退選，既有的選課紀錄不受影響；強制加退選（核可旁聽、補選課）請至「選課紀錄」頁操作。
-    </p>
-</div>
 
-<div class="cf-stats">
-    <div class="cf-stat">
-        <div class="label">開課總數</div>
-        <div class="value num">{{ course_count }}</div>
-        <div class="hint">開課成功 {{ open_success_count }} 門／未達門檻 {{ not_open_count }} 門</div>
+        <p style="font-size:0.82rem; color:var(--cf-text-muted); margin:12px 0 0 0;">
+            說明：鎖定後學生無法加退選，既有的選課紀錄不受影響；強制加退選（核可旁聽、補選課）請至「選課紀錄」頁操作。
+        </p>
     </div>
-    <div class="cf-stat">
-        <div class="label">選修課程</div>
-        <div class="value num">{{ elective_count }}</div>
-        <div class="hint">全校選修課程數</div>
-    </div>
-    <div class="cf-stat">
-        <div class="label">總選課人次</div>
-        <div class="value num">{{ enroll_count }}</div>
-        <div class="hint">在修中 {{ enroll_count }} 筆</div>
-    </div>
-    <div class="cf-stat">
-        <div class="label">待審核退選</div>
-        <div class="value num {% if pending_withdrawal_count > 0 %}cf-text-warning{% endif %}">{{ pending_withdrawal_count }}</div>
-        <div class="hint"><a href="/admin-panel/enrollments/">前往審核 →</a></div>
-    </div>
-</div>
 
-<div class="cf-card">
-    <div class="cf-card-title">
-        <span>常用操作</span>
+    <!-- 2. 數據統計卡片 -->
+    <div class="cf-stats" style="margin:0;">
+        <div class="cf-stat">
+            <div class="label">開課總數</div>
+            <div class="value num">{{ course_count }}</div>
+            <div class="hint">開課成功 {{ open_success_count }} 門／未達門檻 {{ not_open_count }} 門</div>
+        </div>
+        <div class="cf-stat">
+            <div class="label">選修課程</div>
+            <div class="value num">{{ elective_count }}</div>
+            <div class="hint">全校選修課程數</div>
+        </div>
+        <div class="cf-stat">
+            <div class="label">總選課人次</div>
+            <div class="value num">{{ enroll_count }}</div>
+            <div class="hint">在修中 {{ enroll_count }} 筆</div>
+        </div>
+        <div class="cf-stat">
+            <div class="label">待審核退選</div>
+            <div class="value num {% if pending_withdrawal_count > 0 %}cf-text-warning{% endif %}">{{ pending_withdrawal_count }}</div>
+            <div class="hint"><a href="/admin-panel/enrollments/">前往審核 →</a></div>
+        </div>
     </div>
-    <div style="display:flex; gap:10px; flex-wrap:wrap;">
-        <a href="/admin-panel/courses/" class="cf-btn cf-btn-primary">選修課程總覽（開課管理）</a>
-        <a href="/admin-panel/users/" class="cf-btn cf-btn-outline">帳號與角色管理</a>
-        <a href="/admin-panel/enrollments/" class="cf-btn cf-btn-outline">選課紀錄／加退選／退選審核</a>
+
+    <!-- 3. 開課概況表格 -->
+    <div class="cf-card" style="margin:0;">
+        <div class="cf-card-title">
+            <span>開課概況</span>
+            <a href="/admin-panel/courses/" class="cf-btn cf-btn-outline cf-btn-sm">管理課程</a>
+        </div>
+        <table class="cf-table">
+            <thead>
+                <tr>
+                    <th>課號</th>
+                    <th>課程名稱</th>
+                    <th>授課教師</th>
+                    <th>選課人數</th>
+                    <th>開課門檻</th>
+                    <th>狀態</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in course_overview %}
+                <tr>
+                    <td class="num">{{ c.course_code }}</td>
+                    <td>{{ c.name }}</td>
+                    <td>{{ c.teacher_name|default:"-" }}</td>
+                    <td class="num">{{ c.enrolled_count }} / {{ c.capacity }}</td>
+                    <td class="num">≥ {{ c.min_open }}</td>
+                    <td>
+                        {% if c.is_open_success %}
+                        <span class="cf-tag cf-tag-success">開課成功</span>
+                        {% else %}
+                        <span class="cf-tag cf-tag-warn">未達門檻</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" style="color:var(--cf-text-muted);">目前沒有課程。</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
-</div>
 
-<div class="cf-card">
-    <div class="cf-card-title">
-        <span>開課概況（依課程）</span>
-        <a href="/admin-panel/courses/" class="cf-btn cf-btn-outline cf-btn-sm">管理課程</a>
-    </div>
-    <table class="cf-table">
-        <thead>
-            <tr>
-                <th>課號</th>
-                <th>課程名稱</th>
-                <th>授課教師</th>
-                <th>選課人數</th>
-                <th>開課門檻</th>
-                <th>狀態</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for c in course_overview %}
-            <tr>
-                <td class="num">{{ c.course_code }}</td>
-                <td>{{ c.name }}</td>
-                <td>{{ c.teacher_name|default:"-" }}</td>
-                <td class="num">{{ c.enrolled_count }} / {{ c.capacity }}</td>
-                <td class="num">≥ {{ c.min_open }}</td>
-                <td>
-                    {% if c.is_open_success %}
-                    <span class="cf-tag cf-tag-success">開課成功</span>
-                    {% else %}
-                    <span class="cf-tag cf-tag-warn">未達門檻</span>
-                    {% endif %}
-                </td>
-            </tr>
-            {% empty %}
-            <tr><td colspan="6" style="color:var(--cf-text-muted);">目前沒有課程。</td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
 </div>
-</div>
-
-
 {% endblock %}
 
 {% block extra_js %}
-
 <script>
 (function() {
     function toast(msg) {

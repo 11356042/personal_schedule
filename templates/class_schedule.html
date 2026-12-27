@@ -3,11 +3,10 @@
 {% block title %}班級課表｜CourseHub{% endblock %}
 
 {% block content %}
-<h1 class="cf-page-title">班級課表</h1>
-<p class="cf-page-sub">依學年、學期、學制、系所、年級與班級查詢；點擊空堂可檢視推薦課程。</p>
+<h1 class="cf-page-title" style="margin-bottom:20px;">班級課表</h1>
 
 <div class="cf-card">
-    <div class="cf-filter-bar" style="padding:0;">
+    <div class="cf-filter-bar" style="padding:0; border:none; margin:0; background:transparent;">
         <div class="cf-field">
             <label for="yearFilter">學年</label>
             <select id="yearFilter" class="cf-select"></select>
@@ -31,15 +30,10 @@
                 <option value="">全部</option>
             </select>
         </div>
-        <div class="cf-field">
+        <div class="cf-field" style="display:none;">
             <label for="gradeFilter">年級</label>
             <select id="gradeFilter" class="cf-select">
                 <option value="">全部</option>
-                <option value="1">1 年級</option>
-                <option value="2">2 年級</option>
-                <option value="3">3 年級</option>
-                <option value="4">4 年級</option>
-                <option value="5">5 年級</option>
             </select>
         </div>
         <div class="cf-field">
@@ -52,7 +46,7 @@
 
 <div class="cf-card">
     <div class="cf-card-title">
-        <span id="scheduleTitle">週課表</span>
+        <span id="scheduleTitle" style="margin-left: 6px;">週課表</span>
         <span class="cf-tag cf-tag-info num" id="courseCount"></span>
     </div>
     <div class="cf-timetable">

@@ -3,8 +3,12 @@
 {% block title %}授課課表｜CourseHub{% endblock %}
 
 {% block content %}
-<h1 class="cf-page-title">授課課表</h1>
-<p class="cf-page-sub">僅顯示開課成功的課程，共 <span class="num">{{ course_count }}</span> 門。</p>
+<style>
+    .cf-course-block .cname { font-size: 0.78rem !important; margin-bottom: 2px; }
+    .cf-course-block .cmeta { font-size: 0.7rem !important; }
+</style>
+
+<h1 class="cf-page-title" style="margin-bottom:20px;">授課課表</h1>
 
 <div class="cf-grid-12">
     <div class="cf-col-7">
@@ -32,7 +36,6 @@
         <div class="cf-card">
             <div class="cf-card-title">
                 <span>授課清單</span>
-                <a href="/teacher/courses/" class="cf-btn cf-btn-outline cf-btn-sm">課程管理</a>
             </div>
             <table class="cf-table">
                 <thead>

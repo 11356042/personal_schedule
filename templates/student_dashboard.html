@@ -3,14 +3,18 @@
 {% block title %}首頁｜CourseHub{% endblock %}
 
 {% block content %}
-<h1 class="cf-page-title">你好，{{ profile.real_name }}</h1>
+<style>
+    .cf-course-block .cname { font-size: 0.78rem !important; margin-bottom: 2px; }
+    .cf-course-block .cmeta { font-size: 0.7rem !important; }
+</style>
+
+<h1 class="cf-page-title" style="margin-bottom:20px;">你好，{{ profile.real_name }}</h1>
 
 <div class="cf-grid-12">
     <div class="cf-col-7">
         <div class="cf-card">
             <div class="cf-card-title">
                 <span>我的課表（本學期已選）</span>
-                <a href="/student/courses/" class="cf-btn cf-btn-outline cf-btn-sm">前往選課</a>
             </div>
             <div class="cf-timetable">
                 <table class="cf-tt-table">
@@ -27,7 +31,6 @@
                     <tbody id="gridBody"></tbody>
                 </table>
             </div>
-            <p style="margin-top:10px; font-size:0.8rem; color:var(--cf-text-muted);">僅顯示開課成功課程</p>
         </div>
     </div>
 
@@ -44,7 +47,7 @@
                     <div class="value">{{ course_count }}</div>
                 </div>
             </div>
-            <a href="/student/courses/" class="cf-btn cf-btn-outline" style="width:100%;">前往選課系統</a>
+            <a href="/student/courses/" class="cf-btn cf-btn-outline" style="width:100%; margin-top:14px;">前往選課系統</a>
         </div>
 
         <div class="cf-card">
@@ -64,7 +67,6 @@
             <p style="color:var(--cf-text-muted); font-size:0.88rem;">目前沒有公告。</p>
             {% endif %}
         </div>
-
     </div>
 </div>
 {% endblock %}
