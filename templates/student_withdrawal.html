@@ -3,11 +3,12 @@
 {% block title %}申請退選｜CourseHub{% endblock %}
 
 {% block content %}
-<h1 class="cf-page-title">申請退選</h1>
-<p class="cf-page-sub">
-    {% if semester %}{{ semester.label }}｜{% endif %}
-    退選申請期限：{{ deadline|default:"未定" }}；退選後總學分不得低於 <span class="num">{{ min_credits|floatformat:"g" }}</span> 學分。
-</p>
+<style>
+    .cf-withdraw-table th, .cf-withdraw-table td { text-align: center !important; vertical-align: middle; padding: 14px 10px; }
+    .cf-withdraw-table th { white-space: nowrap; font-weight: 600; }
+</style>
+
+<h1 class="cf-page-title" style="margin-bottom:20px;">申請退選</h1>
 
 {% if deadline_passed %}
 <div class="cf-banner cf-banner-error">已超過退選申請期限，目前無法提出新申請。</div>
@@ -18,79 +19,83 @@
         <span>本學期在修課程</span>
         <span class="cf-tag cf-tag-info num">總學分 {{ total_credits|floatformat:"g" }}</span>
     </div>
-    <table class="cf-table">
-        <thead>
-            <tr>
-                <th>課程名稱</th>
-                <th>學分</th>
-                <th>時段</th>
-                <th>退選後總學分</th>
-                <th>狀態</th>
-                <th></th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for c in course_list %}
-            <tr>
-                <td>{{ c.name }}</td>
-                <td class="num">{{ c.credits|floatformat:"g" }}</td>
-                <td>{{ c.schedule_text }}</td>
-                <td class="num {% if c.would_total < min_credits %}cf-tag cf-tag-error{% endif %}">{{ c.would_total|floatformat:"g" }}</td>
-                <td>
-                    {% if c.pending %}
-                    <span class="cf-tag cf-tag-warn">審核中</span>
-                    {% else %}
-                    <span class="cf-tag cf-tag-success">在修中</span>
-                    {% endif %}
-                </td>
-                <td style="text-align:right;">
-                    {% if not c.pending and not deadline_passed %}
-                    <button type="button" class="cf-btn cf-btn-danger cf-btn-sm"
-                            data-enrollment="{{ c.enrollment_id }}" data-course="{{ c.name }}">申請退選</button>
-                    {% endif %}
-                </td>
-            </tr>
-            {% empty %}
-            <tr><td colspan="6" style="color:var(--cf-text-muted);">目前沒有在修課程。</td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
+    <div style="overflow-x:auto;">
+        <table class="cf-table cf-withdraw-table">
+            <thead>
+                <tr>
+                    <th>課程名稱</th>
+                    <th>學分</th>
+                    <th>時段</th>
+                    <th>退選後總學分</th>
+                    <th>狀態</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in course_list %}
+                <tr>
+                    <td style="font-weight:500;">{{ c.name }}</td>
+                    <td class="num">{{ c.credits|floatformat:"g" }}</td>
+                    <td>{{ c.schedule_text }}</td>
+                    <td><span class="num {% if c.would_total < min_credits %}cf-tag cf-tag-error{% endif %}">{{ c.would_total|floatformat:"g" }}</span></td>
+                    <td>
+                        {% if c.pending %}
+                        <span class="cf-tag cf-tag-warn">審核中</span>
+                        {% else %}
+                        <span class="cf-tag cf-tag-success">在修中</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if not c.pending and not deadline_passed %}
+                        <button type="button" class="cf-btn cf-btn-danger cf-btn-sm"
+                                data-enrollment="{{ c.enrollment_id }}" data-course="{{ c.name }}">申請退選</button>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" style="color:var(--cf-text-muted); padding:28px 0;">目前沒有在修課程。</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
 </div>
 
 <div class="cf-card">
     <div class="cf-card-title">申請紀錄</div>
-    <table class="cf-table">
-        <thead>
-            <tr>
-                <th>課程</th>
-                <th>申請時間</th>
-                <th>原因</th>
-                <th>審核狀態</th>
-                <th></th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for r in requests %}
-            <tr>
-                <td>{{ r.enrollment.course.name }}</td>
-                <td class="num">{{ r.requested_at|date:"Y-m-d H:i" }}</td>
-                <td>{{ r.reason|default:"-" }}</td>
-                <td>
-                    {% if r.status == 'pending' %}<span class="cf-tag cf-tag-warn">審核中</span>
-                    {% elif r.status == 'approved' %}<span class="cf-tag cf-tag-success">已核准</span>
-                    {% else %}<span class="cf-tag cf-tag-error">已駁回</span>{% endif %}
-                </td>
-                <td style="text-align:right;">
-                    {% if r.status == 'pending' %}
-                    <button type="button" class="cf-btn cf-btn-outline cf-btn-sm" data-cancel="{{ r.id }}">撤回申請</button>
-                    {% endif %}
-                </td>
-            </tr>
-            {% empty %}
-            <tr><td colspan="5" style="color:var(--cf-text-muted);">尚無退選申請紀錄。</td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
+    <div style="overflow-x:auto;">
+        <table class="cf-table cf-withdraw-table">
+            <thead>
+                <tr>
+                    <th>課程</th>
+                    <th>申請時間</th>
+                    <th>原因</th>
+                    <th>審核狀態</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in requests %}
+                <tr>
+                    <td style="font-weight:500;">{{ r.enrollment.course.name }}</td>
+                    <td class="num">{{ r.requested_at|date:"Y-m-d H:i" }}</td>
+                    <td>{{ r.reason|default:"-" }}</td>
+                    <td>
+                        {% if r.status == 'pending' %}<span class="cf-tag cf-tag-warn">審核中</span>
+                        {% elif r.status == 'approved' %}<span class="cf-tag cf-tag-success">已核准</span>
+                        {% else %}<span class="cf-tag cf-tag-error">已駁回</span>{% endif %}
+                    </td>
+                    <td>
+                        {% if r.status == 'pending' %}
+                        <button type="button" class="cf-btn cf-btn-outline cf-btn-sm" data-cancel="{{ r.id }}">撤回申請</button>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" style="color:var(--cf-text-muted); padding:28px 0;">尚無退選申請紀錄。</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
 </div>
 
 <div class="cf-modal-overlay" id="wdModal">
@@ -107,8 +112,6 @@
         </div>
     </div>
 </div>
-
-
 {% endblock %}
 
 {% block extra_js %}

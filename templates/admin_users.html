@@ -1,74 +1,50 @@
 {% extends "base.html" %}
-
 {% block title %}使用者帳號管理｜CourseHub{% endblock %}
-
 {% block content %}
-<h1 class="cf-page-title">使用者帳號管理</h1>
-<p class="cf-page-sub">共 <span class="num">{{ profiles|length }}</span> 個帳號；可調整角色、重設密碼或刪除帳號。</p>
+<style>
+    .cf-users-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    .cf-users-table th { text-align: center !important; vertical-align: middle; padding: 14px 10px; white-space: nowrap; font-weight: 600; background: var(--cf-bg, #f8fafc); }
+    .cf-users-table td { text-align: center !important; vertical-align: middle; padding: 14px 10px; }
+    .cf-users-table th:nth-child(1), .cf-users-table td:nth-child(1) { width: 14%; }
+    .cf-users-table th:nth-child(2), .cf-users-table td:nth-child(2) { width: 14%; }
+    .cf-users-table th:nth-child(3), .cf-users-table td:nth-child(3) { width: 16%; }
+    .cf-users-table th:nth-child(4), .cf-users-table td:nth-child(4) { width: 14%; }
+    .cf-users-table th:nth-child(5), .cf-users-table td:nth-child(5) { width: 13%; }
+    .cf-users-table th:nth-child(6), .cf-users-table td:nth-child(6) { width: 11%; }
+    .cf-users-table th:nth-child(7), .cf-users-table td:nth-child(7) { width: 18%; }
+</style>
 
-<div class="cf-card">
-    <div class="cf-card-title">
-        <span>帳號清單</span>
-        <button type="button" class="cf-btn cf-btn-primary" id="openCreate">新增帳號</button>
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+    <h1 class="cf-page-title" style="margin:0;">使用者帳號管理</h1>
+    <button type="button" class="cf-btn cf-btn-primary" id="openCreate">＋ 新增帳號</button>
+</div>
+
+<div class="cf-card" style="margin:0;">
+    <div class="cf-card-title" style="margin-bottom:14px;"><span>帳號清單</span></div>
+    <div class="cf-filter-bar" style="margin-bottom:18px;">
+        <div class="cf-field"><label for="filterRole">身分</label><select id="filterRole" class="cf-select"><option value="">選擇身分</option><option value="student">學生</option><option value="teacher">老師</option><option value="admin">管理員</option></select></div>
+        <div class="cf-field"><label for="filterClass">班級</label><select id="filterClass" class="cf-select"><option value="">選擇班級</option>{% for sc in classes %}<option value="{{ sc.id }}">{{ sc.name }}</option>{% endfor %}</select></div>
     </div>
-    <div class="cf-filter-bar" style="margin-bottom:16px;">
-        <div class="cf-field">
-            <label for="filterRole">角色</label>
-            <select id="filterRole" class="cf-select">
-                <option value="">全部角色</option>
-                <option value="student">學生</option>
-                <option value="teacher">老師</option>
-                <option value="admin">管理員</option>
-            </select>
-        </div>
-        <div class="cf-field">
-            <label for="filterClass">班級</label>
-            <select id="filterClass" class="cf-select">
-                <option value="">全部班級</option>
-                {% for sc in classes %}
-                <option value="{{ sc.id }}">{{ sc.name }}</option>
+    <div style="overflow-x:auto;">
+        <table class="cf-table cf-users-table">
+            <thead><tr><th>帳號名稱</th><th>姓名</th><th>身分</th><th>學號</th><th>班級</th><th>學制</th><th>操作</th></tr></thead>
+            <tbody>
+                {% for p in profiles %}
+                <tr data-user-row data-role="{{ p.role }}" data-class="{{ p.school_class.id|default:'' }}">
+                    <td class="num" style="white-space:nowrap;">{{ p.user.username }}</td>
+                    <td style="font-weight:500; white-space:nowrap;">{{ p.real_name|default:"-" }}</td>
+                    <td><select class="cf-select" data-role="{{ p.user.id }}" style="width:130px; padding:5px 22px 5px 14px; margin:0 auto;" {% if p.user.id == request.user.id %}disabled title="不能修改自己的身分"{% endif %}><option value="student" {% if p.role == 'student' %}selected{% endif %}>學生</option><option value="teacher" {% if p.role == 'teacher' %}selected{% endif %}>老師</option><option value="admin" {% if p.role == 'admin' %}selected{% endif %}>管理員</option></select></td>
+                    <td class="num" style="white-space:nowrap;">{{ p.student_id|default:"-" }}</td>
+                    <td style="white-space:nowrap;">{{ p.school_class.name|default:"-" }}</td>
+                    <td style="white-space:nowrap;">{{ p.program_type|default:"-" }}</td>
+                    <td style="white-space:nowrap;"><div style="display:inline-flex; gap:6px; justify-content:center;"><button type="button" class="cf-btn cf-btn-outline cf-btn-sm" data-reset-user="{{ p.user.id }}" data-username="{{ p.user.username|escape }}">重設密碼</button><button type="button" class="cf-btn cf-btn-danger cf-btn-sm" data-delete-user="{{ p.user.id }}" data-username="{{ p.user.username|escape }}">刪除</button></div></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" style="color:var(--cf-text-muted); padding:28px 0;">尚無帳號。</td></tr>
                 {% endfor %}
-            </select>
-        </div>
+            </tbody>
+        </table>
     </div>
-    <table class="cf-table">
-        <thead>
-            <tr>
-                <th>帳號</th>
-                <th>姓名</th>
-                <th>角色</th>
-                <th>學號</th>
-                <th>班級</th>
-                <th>修業別</th>
-                <th>操作</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for p in profiles %}
-            <tr data-user-row data-role="{{ p.role }}" data-class="{{ p.school_class.id|default:'' }}">
-                <td class="num">{{ p.user.username }}</td>
-                <td>{{ p.real_name|default:"-" }}</td>
-                <td>
-                    <select class="cf-select" data-role="{{ p.user.id }}" style="width:110px; padding:4px 8px;"
-                            {% if p.user.id == request.user.id %}disabled title="不能修改自己的角色"{% endif %}>
-                        <option value="student" {% if p.role == 'student' %}selected{% endif %}>學生</option>
-                        <option value="teacher" {% if p.role == 'teacher' %}selected{% endif %}>老師</option>
-                        <option value="admin" {% if p.role == 'admin' %}selected{% endif %}>管理員</option>
-                    </select>
-                </td>
-                <td class="num">{{ p.student_id|default:"-" }}</td>
-                <td>{{ p.school_class.name|default:"-" }}</td>
-                <td>{{ p.program_type|default:"-" }}</td>
-                <td style="white-space:nowrap;">
-                    <button type="button" class="cf-btn cf-btn-outline cf-btn-sm" data-reset-user="{{ p.user.id }}" data-username="{{ p.user.username|escape }}">重設密碼</button>
-                    <button type="button" class="cf-btn cf-btn-danger cf-btn-sm" data-delete-user="{{ p.user.id }}" data-username="{{ p.user.username|escape }}">刪除</button>
-                </td>
-            </tr>
-            {% empty %}
-            <tr><td colspan="7" style="color:var(--cf-text-muted);">尚無帳號。</td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
 </div>
 
 <div class="cf-modal-overlay" id="userModal">
@@ -76,195 +52,49 @@
         <h3>新增帳號</h3>
         <form id="userForm" onsubmit="return false;">
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px 14px;">
-                <div class="cf-field">
-                    <label for="uUsername">帳號</label>
-                    <input type="text" id="uUsername" class="cf-input" required>
-                </div>
-                <div class="cf-field">
-                    <label for="uPassword">密碼（至少8碼，含大小寫與數字）</label>
-                    <input type="password" id="uPassword" class="cf-input" required>
-                </div>
-                <div class="cf-field">
-                    <label for="uRealName">姓名</label>
-                    <input type="text" id="uRealName" class="cf-input" required>
-                </div>
-                <div class="cf-field">
-                    <label for="uRole">角色</label>
-                    <select id="uRole" class="cf-select">
-                        <option value="student">學生</option>
-                        <option value="teacher">老師</option>
-                        <option value="admin">管理員</option>
-                    </select>
-                </div>
-                <div class="cf-field" id="sidField">
-                    <label for="uStudentId">學號（學生必填，8碼）</label>
-                    <input type="text" id="uStudentId" class="cf-input num" maxlength="8">
-                </div>
-                <div class="cf-field" id="clsField">
-                    <label for="uClass">班級（學生必選）</label>
-                    <select id="uClass" class="cf-select">
-                        <option value="">— 請選擇班級 —</option>
-                        {% for sc in classes %}
-                        <option value="{{ sc.id }}">{{ sc.name }}{% if sc.department %}（{{ sc.department.name }}）{% endif %}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="cf-field" id="programField">
-                    <label for="uProgramType">修業別</label>
-                    <select id="uProgramType" class="cf-select">
-                        <option value="">— 請選擇修業別 —</option>
-                        <option value="進修學士班">進修學士班</option>
-                        <option value="碩士班">碩士班</option>
-                        <option value="四技">四技</option>
-                        <option value="五專">五專</option>
-                        <option value="二技">二技</option>
-                    </select>
-                </div>
+                <div class="cf-field"><label for="uUsername">帳號名稱</label><input type="text" id="uUsername" class="cf-input" required></div>
+                <div class="cf-field"><label for="uPassword">密碼（至少8碼，含大小寫與數字）</label><input type="password" id="uPassword" class="cf-input" required></div>
+                <div class="cf-field"><label for="uRealName">姓名</label><input type="text" id="uRealName" class="cf-input" required></div>
+                <div class="cf-field"><label for="uRole">身分</label><select id="uRole" class="cf-select"><option value="student">學生</option><option value="teacher">老師</option><option value="admin">管理員</option></select></div>
+                <div class="cf-field" id="sidField"><label for="uStudentId">學號（學生必填，8碼）</label><input type="text" id="uStudentId" class="cf-input num" maxlength="8"></div>
+                <div class="cf-field" id="clsField"><label for="uClass">班級（學生必選）</label><select id="uClass" class="cf-select"><option value="">— 請選擇班級 —</option>{% for sc in classes %}<option value="{{ sc.id }}">{{ sc.name }}{% if sc.department %}（{{ sc.department.name }}）{% endif %}</option>{% endfor %}</select></div>
+                <div class="cf-field" id="programField"><label for="uProgramType">學制</label><select id="uProgramType" class="cf-select"><option value="">— 請選擇學制 —</option><option value="進修學士班">進修學士班</option><option value="碩士班">碩士班</option><option value="四技">四技</option><option value="五專">五專</option><option value="二技">二技</option></select></div>
             </div>
-            <div class="foot">
-                <button type="button" class="cf-btn cf-btn-outline" data-close="userModal">取消</button>
-                <button type="button" class="cf-btn cf-btn-primary" id="userSubmit">建立</button>
-            </div>
+            <div class="foot"><button type="button" class="cf-btn cf-btn-outline" data-close="userModal">取消</button><button type="button" class="cf-btn cf-btn-primary" id="userSubmit">建立</button></div>
         </form>
     </div>
 </div>
 
 <div class="cf-modal-overlay" id="alertModal">
-    <div class="cf-modal">
-        <h3>操作提示</h3>
-        <p id="alertMsg" style="font-size:0.92rem;"></p>
-        <div class="foot">
-            <button type="button" class="cf-btn cf-btn-primary" data-close="alertModal">確認</button>
-        </div>
-    </div>
+    <div class="cf-modal"><h3>操作提示</h3><p id="alertMsg" style="font-size:0.92rem;"></p><div class="foot"><button type="button" class="cf-btn cf-btn-primary" data-close="alertModal">確認</button></div></div>
 </div>
-
-
 {% endblock %}
 
 {% block extra_js %}
-
 <script>
 (function() {
-    function toast(msg) {
-        cfToast(msg);
-    }
-    function alertMsg(msg) {
-        document.getElementById('alertMsg').textContent = msg;
-        document.getElementById('alertModal').classList.add('show');
-    }
-    document.querySelectorAll('[data-close]').forEach(function(btn) {
-        btn.addEventListener('click', function() {
-            document.getElementById(btn.dataset.close).classList.remove('show');
-        });
-    });
-
+    function toast(msg) { cfToast(msg); }
+    function alertMsg(msg) { document.getElementById('alertMsg').textContent = msg; document.getElementById('alertModal').classList.add('show'); }
+    document.querySelectorAll('[data-close]').forEach(function(btn) { btn.addEventListener('click', function() { document.getElementById(btn.dataset.close).classList.remove('show'); }); });
     function filterUsers() {
-        var role = document.getElementById('filterRole').value;
-        var cls = document.getElementById('filterClass').value;
-        document.querySelectorAll('[data-user-row]').forEach(function(row) {
-            var show = (!role || row.dataset.role === role) && (!cls || row.dataset.class === cls);
-            row.style.display = show ? "" : "none";
-        });
+        var role = document.getElementById('filterRole').value, cls = document.getElementById('filterClass').value;
+        document.querySelectorAll('[data-user-row]').forEach(function(row) { row.style.display = (!role || row.dataset.role === role) && (!cls || row.dataset.class === cls) ? "" : "none"; });
     }
     document.getElementById('filterRole').addEventListener('change', filterUsers);
     document.getElementById('filterClass').addEventListener('change', filterUsers);
-
-    // 角色切換
     document.querySelectorAll('select[data-role]').forEach(function(sel) {
-        sel.addEventListener('change', function() {
-            var userId = sel.dataset.role;
-            cfFetchJSON('/api/admin/user/' + userId + '/role/', {
-                method: 'POST',
-                body: { role: sel.value }
-            })
-            .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }); })
-            .then(function(res) {
-                if (res.ok) toast(res.d.message || '已更新');
-                else { alertMsg(res.d['錯誤訊息'] || '更新失敗'); window.location.reload(); }
-            });
-        });
+        sel.addEventListener('change', function() { cfFetchJSON('/api/admin/user/' + sel.dataset.role + '/role/', { method: 'POST', body: { role: sel.value } }).then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }); }).then(function(res) { if (res.ok) toast(res.d.message || '已更新'); else { alertMsg(res.d['錯誤訊息'] || '更新失敗'); window.location.reload(); } }); });
     });
-
-    // 重設密碼與刪除帳號
     document.querySelectorAll('[data-reset-user]').forEach(function(btn) {
-        btn.addEventListener('click', function() {
-            var password = window.prompt('為 ' + btn.dataset.username + ' 設定新密碼（8–50 字元，含大寫、小寫與數字）：');
-            if (!password) return;
-            cfFetchJSON('/api/admin/user/' + btn.dataset.resetUser + '/reset-password/', {
-                method: 'POST', body: { password: password }
-            })
-            .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }); })
-            .then(function(res) {
-                if (res.ok) toast(res.d.message || '密碼已重設');
-                else alertMsg(res.d['錯誤訊息'] || '重設失敗');
-            });
-        });
+        btn.addEventListener('click', function() { var password = window.prompt('為 ' + btn.dataset.username + ' 設定新密碼（8–50 字元，含大寫、小寫與數字）：'); if (!password) return; cfFetchJSON('/api/admin/user/' + btn.dataset.resetUser + '/reset-password/', { method: 'POST', body: { password: password } }).then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }); }).then(function(res) { if (res.ok) toast(res.d.message || '密碼已重設'); else alertMsg(res.d['錯誤訊息'] || '重設失敗'); }); });
     });
-
     document.querySelectorAll('[data-delete-user]').forEach(function(btn) {
-        btn.addEventListener('click', function() {
-            if (!window.confirm('確定刪除帳號「' + btn.dataset.username + '」？相關資料將一併刪除，無法復原。')) return;
-            cfFetchJSON('/api/admin/user/' + btn.dataset.deleteUser + '/delete/', {
-                method: 'POST', body: {}
-            })
-            .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }); })
-            .then(function(res) {
-                if (res.ok) {
-                    toast(res.d.message || '已刪除');
-                    setTimeout(function() { window.location.reload(); }, 600);
-                } else {
-                    alertMsg(res.d['錯誤訊息'] || '刪除失敗');
-                }
-            });
-        });
+        btn.addEventListener('click', function() { if (!window.confirm('確定刪除帳號「' + btn.dataset.username + '」？相關資料將一併刪除，無法復原。')) return; cfFetchJSON('/api/admin/user/' + btn.dataset.deleteUser + '/delete/', { method: 'POST', body: {} }).then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }); }).then(function(res) { if (res.ok) { toast(res.d.message || '已刪除'); setTimeout(function() { window.location.reload(); }, 600); } else alertMsg(res.d['錯誤訊息'] || '刪除失敗'); }); });
     });
-
-    // 新增帳號
-    document.getElementById('openCreate').addEventListener('click', function() {
-        document.getElementById('uUsername').value = "";
-        document.getElementById('uPassword').value = "";
-        document.getElementById('uRealName').value = "";
-        document.getElementById('uStudentId').value = "";
-        document.getElementById('uClass').value = "";
-        document.getElementById('uProgramType').value = "";
-        document.getElementById('uRole').value = "student";
-        toggleStudentFields();
-        document.getElementById('userModal').classList.add('show');
-    });
-
-    function toggleStudentFields() {
-        var isStudent = document.getElementById('uRole').value === "student";
-        document.getElementById('sidField').style.display = isStudent ? "" : "none";
-        document.getElementById('clsField').style.display = isStudent ? "" : "none";
-        document.getElementById('programField').style.display = isStudent ? "" : "none";
-    }
+    document.getElementById('openCreate').addEventListener('click', function() { document.getElementById('uUsername').value = ""; document.getElementById('uPassword').value = ""; document.getElementById('uRealName').value = ""; document.getElementById('uStudentId').value = ""; document.getElementById('uClass').value = ""; document.getElementById('uProgramType').value = ""; document.getElementById('uRole').value = "student"; toggleStudentFields(); document.getElementById('userModal').classList.add('show'); });
+    function toggleStudentFields() { var isStudent = document.getElementById('uRole').value === "student"; document.getElementById('sidField').style.display = isStudent ? "" : "none"; document.getElementById('clsField').style.display = isStudent ? "" : "none"; document.getElementById('programField').style.display = isStudent ? "" : "none"; }
     document.getElementById('uRole').addEventListener('change', toggleStudentFields);
-
-    document.getElementById('userSubmit').addEventListener('click', function() {
-        cfFetchJSON('/api/admin/user/create/', {
-            method: 'POST',
-            body: {
-                username: document.getElementById('uUsername').value,
-                password: document.getElementById('uPassword').value,
-                real_name: document.getElementById('uRealName').value,
-                role: document.getElementById('uRole').value,
-                student_id: document.getElementById('uStudentId').value,
-                program_type: document.getElementById('uProgramType').value,
-                school_class_id: document.getElementById('uClass').value || null,
-            }
-        })
-        .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }); })
-        .then(function(res) {
-            if (res.ok) {
-                toast(res.d.message || '已建立');
-                setTimeout(function() { window.location.reload(); }, 600);
-            } else {
-                alertMsg(res.d['錯誤訊息'] || '建立失敗');
-            }
-        });
-    });
-
+document.getElementById('userSubmit').addEventListener('click', function() { cfFetchJSON('/api/admin/user/create/', { method: 'POST', body: { username: document.getElementById('uUsername').value, password: document.getElementById('uPassword').value, real_name: document.getElementById('uRealName').value, role: document.getElementById('uRole').value, student_id: document.getElementById('uStudentId').value, program_type: document.getElementById('uProgramType').value, school_class_id: document.getElementById('uClass').value || null } }).then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }); }).then(function(res) { if (res.ok) { toast(res.d.message || '已建立'); setTimeout(function() { window.location.reload(); }, 600); } else alertMsg(res.d['錯誤訊息'] || '建立失敗'); }); });
 })();
 </script>
 {% endblock %}

@@ -604,7 +604,7 @@ a:hover { color: var(--cf-primary-hover); }
     margin-bottom: 20px;
 }
 .cf-filter-bar .cf-field { margin-bottom: 0; min-width: 130px; flex: 1; }
-.cf-filter-bar label { margin-bottom: 4px; }
+.cf-filter-bar label { margin-bottom: 4px; padding-left: 4px; }
 
 /* ============ Toast ============ */
 .cf-toast {
@@ -632,3 +632,38 @@ a:hover { color: var(--cf-primary-hover); }
     line-height: 1.35;
 }
 .cf-attendance-table .cf-select { padding: 4px 8px; }
+
+/* 使用系統原生下拉箭頭，並將箭頭往左推移 14px 與左側對齊 */
+.cf-select {
+    padding-left: 8px !important;
+    padding-right: 22px !important;
+    border-right: 10px solid transparent !important;
+    outline: 1px solid var(--cf-border) !important;
+    outline-offset: -1px !important;
+}
+/* 課程名稱置中與選課紀錄表格全部置中對齊 */
+.cf-courses-table th.col-left, .cf-courses-table td.col-left { text-align: center !important; }
+.cf-enroll-table th, .cf-enroll-table td { text-align: center !important; vertical-align: middle; padding: 14px 10px; }
+.cf-enroll-table th { white-space: nowrap; font-weight: 600; }
+
+/* 課表表頭、節次與課程色塊文字置中並放大 */
+.cf-tt-table thead th,
+.cf-tt-table .period-col {
+    text-align: center !important;
+    vertical-align: middle !important;
+}
+.cf-course-block {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+    padding: 8px 6px !important;
+}
+.cf-course-block .cname {
+    font-size: 0.9rem !important;
+    margin-bottom: 2px;
+}
+.cf-course-block .cmeta {
+    font-size: 0.8rem !important;
+}
