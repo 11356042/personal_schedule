@@ -66,15 +66,6 @@
     </div>
 </div>
 
-<div class="cf-modal-overlay" id="slotModal">
-    <div class="cf-modal">
-        <h3 id="slotTitle">空堂推薦課程</h3>
-        <div id="slotList"></div>
-        <div class="foot">
-            <button type="button" class="cf-btn cf-btn-outline" data-close="slotModal">關閉</button>
-        </div>
-    </div>
-</div>
 {% endblock %}
 
 {% block extra_js %}
@@ -82,7 +73,6 @@
 (function() {
     var classes = [];
     var semesters = [];
-    var courseOptions = [];
     var occupied = {};
 
     document.getElementById('gridBody').innerHTML = cfBuildGridBody(8);
@@ -112,45 +102,7 @@
         }
     }
 
-    function scheduleText(schedules) {
-        return (schedules || []).map(function(s) {
-            return '星期' + s.weekday + ' 第' + s.period + '節';
-        }).join('、') || '無時段';
-    }
-
-    function hasConflict(course) {
-        return (course.schedules || []).some(function(s) {
-            return !!occupied[s.weekday + '-' + s.period];
-        });
-    }
-
-    function openSlotModal(weekday, period) {
-        var options = courseOptions.filter(function(c) {
-            var atSlot = (c.schedules || []).some(function(s) {
-                return s.weekday === parseInt(weekday, 10) && s.period === parseInt(period, 10);
-            });
-            return atSlot && !hasConflict(c);
-        });
-        var html = '';
-        if (!options.length) {
-            html = '<p style="color:var(--cf-text-muted);">此時段沒有可推薦的空堂課程。</p>';
-        } else {
-            options.forEach(function(c) {
-                html += '<div style="padding:10px 0; border-bottom:1px solid var(--cf-border);">' +
-                    '<div style="font-weight:700;">' + cfEscape(c.name) + '</div>' +
-                    '<div style="font-size:0.82rem; color:var(--cf-text-muted);">' +
-                    cfEscape(c.teacher || '-') + '　' + cfEscape(c.location || '地點待定') +
-                    '　<span class="num">' + cfEscape(c.credits) + '</span> 學分</div>' +
-                    '<div style="font-size:0.82rem;">' + cfEscape(scheduleText(c.schedules)) + '</div></div>';
-            });
-        }
-        document.getElementById('slotTitle').textContent = '星期' + weekday + ' 第 ' + period + ' 節推薦課程';
-        document.getElementById('slotList').innerHTML = html;
-        document.getElementById('slotModal').classList.add('show');
-    }
-
     function render(data) {
-        courseOptions = data.course_options || [];
         occupied = {};
         (data.cells || []).forEach(function(cell) {
             occupied[cell.weekday + '-' + cell.period] = cell;
@@ -164,17 +116,11 @@
             var period = parseInt(td.dataset.period, 10);
             var cell = occupied[weekday + '-' + period];
             td.innerHTML = '';
-            td.classList.remove('cf-slot-free');
-            td.onclick = null;
             if (cell) {
                 var cls = cell.course_type === 'required' ? 'cf-block-required' : 'cf-block-elective';
                 td.innerHTML = '<div class="cf-course-block ' + cls + '">' +
                     '<span class="cname">' + cfEscape(cell.course_name) + '</span>' +
                     '<span class="cmeta">' + cfEscape([cell.location, cell.teacher].filter(Boolean).join('　')) + '</span></div>';
-            } else {
-                td.classList.add('cf-slot-free');
-                td.textContent = '+';
-                td.onclick = function() { openSlotModal(weekday, period); };
             }
         });
     }

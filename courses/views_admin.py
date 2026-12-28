@@ -109,14 +109,6 @@ def admin_courses(request):
 
 
 @role_required("admin")
-def admin_users(request):
-    from login.models import SchoolClass
-    profiles = UserProfile.objects.select_related("user", "school_class").all()
-    classes = SchoolClass.objects.select_related("department").order_by("name")
-    return render(request, "admin_users.html", {"profiles": profiles, "classes": classes})
-
-
-@role_required("admin")
 def admin_enrollments(request):
     courses = Course.objects.select_related("teacher").order_by("course_code")
     course_list = []

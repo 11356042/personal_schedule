@@ -54,15 +54,6 @@
     </div>
 </div>
 
-<div class="cf-modal-overlay" id="syllabusModal">
-    <div class="cf-modal">
-        <h3 id="syllabusTitle">教學大綱</h3>
-        <div id="syllabusBody" style="white-space:pre-wrap; font-size:0.9rem;"></div>
-        <div class="foot">
-            <button type="button" class="cf-btn cf-btn-outline" data-close="syllabusModal">關閉</button>
-        </div>
-    </div>
-</div>
 {% endblock %}
 
 {% block extra_js %}
@@ -82,16 +73,6 @@
         }).forEach(function(t) {
             select.appendChild(cfOption(t.id, t.name));
         });
-    }
-
-    function openSyllabus(courseId, courseName) {
-        fetch('/api/student/course/' + courseId + '/syllabus/')
-            .then(function(r) { return r.json(); })
-            .then(function(data) {
-                document.getElementById('syllabusTitle').textContent = (courseName || data.name || '課程') + '｜教學大綱';
-                document.getElementById('syllabusBody').textContent = data.syllabus || '老師尚未填寫教學大綱。';
-                document.getElementById('syllabusModal').classList.add('show');
-            });
     }
 
     function render(data) {
@@ -114,14 +95,11 @@
             var cell = cells[key];
             var oh = officeHours[key];
             td.innerHTML = '';
-            td.onclick = null;
-            td.classList.remove('cf-slot-free');
             if (cell) {
                 var cls = cell.course_type === 'required' ? 'cf-block-required' : 'cf-block-elective';
-                td.innerHTML = '<div class="cf-course-block ' + cls + '" style="cursor:pointer;">' +
+                td.innerHTML = '<div class="cf-course-block ' + cls + '">' +
                     '<span class="cname">' + cfEscape(cell.course_name) + '</span>' +
                     '<span class="cmeta">' + cfEscape([cell.location, cell.teacher].filter(Boolean).join('　')) + '</span></div>';
-                td.onclick = function() { openSyllabus(cell.course_id, cell.course_name); };
             } else if (oh) {
                 td.innerHTML = '<div class="cf-course-block cf-block-mine">' +
                     '<span class="cname">Office Hour</span>' +
