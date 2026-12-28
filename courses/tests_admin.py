@@ -74,6 +74,9 @@ class AdminTests(TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertFalse(Course.objects.filter(id=course.id).exists())
 
+    def test_user_management_page_removed(self):
+        self.assertEqual(self.client.get("/admin-panel/users/").status_code, 404)
+
     def test_user_management_apis_removed(self):
         for url in [
             "/api/admin/user/create/",
