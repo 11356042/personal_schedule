@@ -74,53 +74,15 @@ class AdminTests(TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertFalse(Course.objects.filter(id=course.id).exists())
 
-    def test_user_create(self):
-        res = self.client.post("/api/admin/user/create/",
-                               json.dumps({
-                                   "username": "newstu", "password": "NewPass123",
-                                   "real_name": "新同學", "role": "student",
-                                   "student_id": "99999999", "school_class_id": self.sc.id
-                               }),
-                               content_type="application/json")
-        self.assertEqual(res.status_code, 200)
-        self.assertTrue(User.objects.filter(username="newstu").exists())
-
-    def test_user_create_duplicate_username(self):
-        res = self.client.post("/api/admin/user/create/",
-                               json.dumps({
-                                   "username": "adm1", "password": "NewPass123",
-                                   "real_name": "重複", "role": "student",
-                                   "student_id": "88888888", "school_class_id": self.sc.id
-                               }),
-                               content_type="application/json")
-        self.assertEqual(res.status_code, 400)
-
-    def test_change_role_cannot_change_self(self):
-        res = self.client.post(f"/api/admin/user/{self.admin.id}/role/",
-                               json.dumps({"role": "student"}),
-                               content_type="application/json")
-        self.assertEqual(res.status_code, 400)
-        self.assertIn("不能修改自己", res.json()["錯誤訊息"])
-
-    def test_change_role_success(self):
-        res = self.client.post(f"/api/admin/user/{self.teacher.id}/role/",
-                               json.dumps({"role": "student"}),
-                               content_type="application/json")
-        self.assertEqual(res.status_code, 200)
-        profile = UserProfile.objects.get(user=self.teacher)
-        self.assertEqual(profile.role, "student")
-
-    def test_reset_password_invalid(self):
-        res = self.client.post(f"/api/admin/user/{self.student.id}/reset-password/",
-                               json.dumps({"password": "weak"}),
-                               content_type="application/json")
-        self.assertEqual(res.status_code, 400)
-
-    def test_reset_password_success(self):
-        res = self.client.post(f"/api/admin/user/{self.student.id}/reset-password/",
-                               json.dumps({"password": "NewStrong1"}),
-                               content_type="application/json")
-        self.assertEqual(res.status_code, 200)
+    def test_user_management_apis_removed(self):
+        for url in [
+            "/api/admin/user/create/",
+            f"/api/admin/user/{self.teacher.id}/role/",
+            f"/api/admin/user/{self.student.id}/reset-password/",
+            f"/api/admin/user/{self.student.id}/delete/",
+        ]:
+            res = self.client.post(url, json.dumps({}), content_type="application/json")
+            self.assertEqual(res.status_code, 404, url)
 
     def test_enrollment_list(self):
         course = Course.objects.create(course_code="EN01", name="選課課", credits=2, capacity=10)
