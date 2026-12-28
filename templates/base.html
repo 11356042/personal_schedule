@@ -34,7 +34,6 @@
         {% elif role == 'admin' %}
         <a href="/admin-panel/" class="{% if request.path == '/admin-panel/' %}active{% endif %}">課程管理</a>
         <a href="/admin-panel/courses/" class="{% if '/admin-panel/courses/' in request.path %}active{% endif %}">選修課程總覽</a>
-        <a href="/admin-panel/users/" class="{% if '/admin-panel/users/' in request.path %}active{% endif %}">使用者帳號管理</a>
         <a href="/admin-panel/enrollments/" class="{% if '/admin-panel/enrollments/' in request.path %}active{% endif %}">選課紀錄</a>
         {% endif %}
         <a href="/class-schedule/" class="{% if request.path == '/class-schedule/' %}active{% endif %}">班級課表</a>
