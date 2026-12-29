@@ -177,4 +177,26 @@ function cfInitNav() {
         .catch(function() {
             document.getElementById('navName').textContent = '載入失敗';
         });
+
+    var identityBtn = document.querySelector('.cf-identity');
+    if (identityBtn) {
+        // 用 onclick 直接覆蓋，保證不會有重複綁定的衝突
+        identityBtn.onclick = function(e) {
+            // 如果點到卡片裡面（包括按鈕、文字），直接放行，絕對不關閉！
+            if (e.target.closest('.cf-identity-menu')) {
+                return;
+            }
+            e.stopPropagation();
+            identityBtn.classList.toggle('active');
+        };
+
+        document.onclick = function(e) {
+            // 只有點在整個頭像與卡片「外面」時才關閉
+            if (!identityBtn.contains(e.target)) {
+                identityBtn.classList.remove('active');
+            }
+        };
+    }
 }
+
+
