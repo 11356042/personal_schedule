@@ -149,12 +149,24 @@ a:hover { color: var(--cf-primary-hover); }
     position: relative;
 }
 .cf-identity:hover { background: var(--cf-bg); }
-.cf-identity .avatar {
-    width: 36px;
+/* 外層圓框：固定大小與邊框，並裁切超出圓框的部分 */
+.cf-identity .avatar-box {
+    width: 36px;               /* 外框大小完全固定在這裡，不會跟著變大 */
     height: 36px;
     border-radius: 50%;
-    object-fit: cover;
     border: 1px solid var(--cf-border);
+    overflow: hidden;          /* 關鍵：把超出圓框的圖片裁掉 */
+    flex-shrink: 0;
+}
+
+/* 內層圖片：自由放大與微調位置，外框完全不動 */
+.cf-identity .avatar-box img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 35% 35%;  /* 把圖片往右下方微調對齊圓心 */
+    transform: scale(1.28);    /* 這裡不管調 1.25 或 1.35，外框都絕對不會變大！ */
+    display: block;
 }
 .cf-identity .who { line-height: 1.25; }
 .cf-identity .who .name { font-weight: 600; font-size: 0.9rem; }
