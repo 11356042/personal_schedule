@@ -12,9 +12,13 @@
             <div class="cf-card-title">個人頭貼與帳號</div>
 
             <div style="text-align:center; margin-bottom:16px;">
-                <img id="avatarPreview" src="{{ account.avatar|default:'' }}{% if not account.avatar %}{% static 'imgs/頭像.png' %}{% endif %}"
-                     alt="頭貼預覽"
-                     style="width:96px; height:96px; border-radius:50%; object-fit:cover; border:2px solid var(--cf-border);">
+                <!-- 外層圓框：固定 96px 大小與邊框，並切掉超出的白邊 -->
+                <div style="width:96px; height:96px; border-radius:50%; border:2px solid var(--cf-border); overflow:hidden; margin:0 auto;">
+                    <!-- 內層圖片：保留原本的 Django 頭像判斷語法，並單獨放大置中 -->
+                    <img id="avatarPreview" src="{{ account.avatar|default:'' }}{% if not account.avatar %}{% static 'imgs/頭像.png' %}{% endif %}"
+                        alt="頭貼預覽"
+                        style="width:100%; height:100%; object-fit:cover; object-position:35% 35%; transform:scale(1.28); display:block;">
+                </div>
                 <div style="margin-top:10px;">
                     <label class="cf-btn cf-btn-outline cf-btn-sm" style="cursor:pointer;">
                         上傳頭貼
