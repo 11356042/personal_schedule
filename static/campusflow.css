@@ -177,7 +177,7 @@ a:hover { color: var(--cf-primary-hover); }
     transition: opacity 0.15s;
     z-index: 400;
 }
-.cf-identity:hover .cf-identity-menu { opacity: 1; visibility: visible; }
+.cf-identity.active .cf-identity-menu { opacity: 1; visibility: visible; }
 .cf-identity-menu p { margin: 4px 0; font-size: 0.85rem; }
 .cf-identity-menu .logout {
     margin-top: 10px;
