@@ -85,7 +85,7 @@
 (function() {
     var syllabi = {};
     {% for c in course_list %}
-    syllabi[{{ c.id }}] = {{ c.syllabus|default:""|escapejs|safe }};
+    syllabi[{{ c.id }}] = "{{ c.syllabus|default:""|escapejs|safe }}";
     {% endfor %}
     var currentId = null;
     function toast(msg) {
